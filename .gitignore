@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local session persistence & runtime data
+server/data/
+*.log
+
+# OS / editor artifacts
+.DS_Store
