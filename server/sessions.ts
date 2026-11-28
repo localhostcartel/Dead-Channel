@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyTurnResponseToStats } from '../shared/schema.ts';
+import { applyTurnResponseToStats, stripVocalTags } from '../shared/schema.ts';
 import type {
   CampaignSeed,
   CompactGameState,
@@ -97,6 +97,43 @@ export class SessionStore {
     return this.sessions.get(sessionId)?.campaign_seed;
   }
 
+  public upsertSessionSnapshot(params: {
+    sessionId: string;
+    state: CompactGameState;
+    lastTier?: SessionLogRecord['lastTier'];
+    gameOver?: boolean;
+    endingType?: SessionLogRecord['ending_type'];
+  }): SessionLogRecord {
+    const { sessionId, state, lastTier, gameOver, endingType } = params;
+    const now = new Date().toISOString();
+    const existing = this.sessions.get(sessionId);
+
+    const record: SessionLogRecord = {
+      sessionId,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      currentTurn: state.turn,
+      act: state.act,
+      location: state.location,
+      stats: { ...state.stats },
+      inventory: [...state.inventory],
+      memory_facts: Array.from(
+        new Set([...(existing?.memory_facts ?? []), ...state.memory_facts])
+      ).slice(-16),
+      lastTier: lastTier ?? existing?.lastTier ?? 'OFFLINE_RADIO',
+      lastModel: existing?.lastModel,
+      lastActiveModelTier: existing?.lastActiveModelTier,
+      campaign_seed: existing?.campaign_seed,
+      game_over: gameOver ?? existing?.game_over ?? false,
+      ending_type: endingType ?? existing?.ending_type ?? 'NONE',
+      decisions: existing?.decisions ?? [],
+    };
+
+    this.sessions.set(sessionId, record);
+    this.saveToDisk();
+    return record;
+  }
+
   public recordDecision(params: {
     sessionId: string;
     priorState: CompactGameState;
@@ -126,9 +163,20 @@ export class SessionStore {
     const decisionGate = envelope.decision;
     const decisionRoute = decisionGate
       ? decisionGate.status === 'bypassed'
-        ? 'bypassed'
+        ? res.action_status === 'OUT_OF_SCOPE'
+          ? 'out_of_scope'
+          : 'bypassed'
         : decisionGate.action_route
-      : undefined;
+      : res.action_status === 'OUT_OF_SCOPE'
+        ? 'out_of_scope'
+        : undefined;
+
+    const maraReply = res.radio_beats
+      .filter((b) => b.speaker === 'Overseer')
+      .map((b) => stripVocalTags(b.text))
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 320);
 
     const decision: SessionDecisionEntry = {
       timestamp: now,
@@ -136,6 +184,7 @@ export class SessionStore {
       act: res.act,
       location: res.location,
       player_action: playerAction,
+      ...(maraReply ? { mara_reply: maraReply } : {}),
       action_status: res.action_status,
       stats: nextStats,
       state_deltas: res.state_deltas,

@@ -13,6 +13,7 @@ import {
   normalizeTurnResponse,
   sanitizeCampaignSeed,
   sanitizeCompactState,
+  ZERO_DELTAS,
 } from '../shared/schema.ts';
 import { SYSTEM_PROMPT, buildUserAudioTurnPrompt, buildUserTurnPrompt } from '../shared/prompt.ts';
 import type {
@@ -23,6 +24,7 @@ import type {
   EngineTier,
   TurnEnvelope,
   TurnRequest,
+  TurnResponse,
 } from '../shared/types.ts';
 import { evaluateActionGate } from './decisions.ts';
 
@@ -315,6 +317,49 @@ async function callGeminiWithContents(
   }
 }
 
+function looksLikeOutOfScopeAnswer(response: TurnResponse): boolean {
+  const joined = response.radio_beats.map((b) => b.text).join(' ');
+  return (
+    response.action_status === 'VALID' ||
+    /```|\bdef\s+\w+\s*\(|\bimport\s+\w+|\bfunction\s+\w+\s*\(|console\.log|print\(/i.test(
+      joined
+    )
+  );
+}
+
+export function enforceDecisionGatePolicy(
+  response: TurnResponse,
+  priorState: CompactGameState,
+  decision: DecisionGateResult
+): TurnResponse {
+  if (decision.action_route !== 'out_of_scope') {
+    return response;
+  }
+
+  const needsDeflection = looksLikeOutOfScopeAnswer(response);
+  return {
+    ...response,
+    action_status: 'OUT_OF_SCOPE',
+    act: priorState.act,
+    location: priorState.location,
+    state_deltas: { ...ZERO_DELTAS },
+    new_items: [],
+    memory_facts: [],
+    scene_mood: priorState.scene_mood,
+    game_over: false,
+    ending_type: 'NONE',
+    radio_beats: needsDeflection
+      ? [
+          {
+            speaker: 'Overseer',
+            tone: 'guarded',
+            text: "Don't play games with me on this line. Keep your head in Sector 04 and tell me what's around you.",
+          },
+        ]
+      : response.radio_beats,
+  };
+}
+
 async function runWithCloudFallback(params: {
   apiKey: string;
   contents: Parameters<GoogleGenAI['models']['generateContent']>[0]['contents'];
@@ -329,7 +374,7 @@ async function runWithCloudFallback(params: {
 
   const primaryStarted = Date.now();
   try {
-    const result = await callGeminiWithContents(
+    const rawResult = await callGeminiWithContents(
       ai,
       plan.model,
       contents,
@@ -337,6 +382,7 @@ async function runWithCloudFallback(params: {
       systemInstruction,
       plan.thinkingLevel
     );
+    const result = enforceDecisionGatePolicy(rawResult, priorState, decision);
     return {
       result,
       tier: plan.tier,
@@ -358,13 +404,14 @@ async function runWithCloudFallback(params: {
     for (const fallbackModel of NARRATIVE_CLOUD_FALLBACK_CHAIN) {
       const fbStarted = Date.now();
       try {
-        const result = await callGeminiWithContents(
+        const rawResult = await callGeminiWithContents(
           ai,
           fallbackModel,
           contents,
           priorState,
           systemInstruction
         );
+        const result = enforceDecisionGatePolicy(rawResult, priorState, decision);
         return {
           result,
           tier: 'CLOUD_FALLBACK',
@@ -483,6 +530,7 @@ export async function generateCloudAudioTurn(
     apiKey,
     state: cleanState,
     lastSummary: req.last_summary,
+    playerTranscript: req.player_transcript?.trim() || undefined,
     audio: req.audio,
   });
 

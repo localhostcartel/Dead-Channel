@@ -170,6 +170,13 @@ export function isValidAudioTurnRequest(body: unknown): body is AudioTurnRequest
   if (typeof audio.mimeType !== 'string' || !audio.mimeType.startsWith('audio/')) {
     return false;
   }
+  if (
+    req.player_transcript !== undefined &&
+    (typeof req.player_transcript !== 'string' || req.player_transcript.length > 500)
+  ) {
+    return false;
+  }
+
   return true;
 }
 

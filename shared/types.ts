@@ -131,6 +131,7 @@ export interface AudioTurnRequest {
   sessionId?: string;
   state: CompactGameState;
   last_summary: string;
+  player_transcript?: string;
   audio: {
     data: string;
     mimeType: string;
@@ -212,6 +213,7 @@ export interface SessionDecisionEntry {
   act: CampaignAct;
   location: string;
   player_action: string;
+  mara_reply?: string;
   action_status: ActionStatus;
   stats: SurvivalStats;
   state_deltas: SurvivalStats;

@@ -79,16 +79,63 @@ export function createApp(
   });
 
   app.get('/api/sessions', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({ sessions: store.listRecent() });
   });
 
   app.get('/api/sessions/:sessionId', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const record = store.getSession(req.params.sessionId);
     if (!record) {
       res.status(404).json({ error: 'Session not found', code: 'NOT_FOUND' });
       return;
     }
     res.json({ session: record });
+  });
+
+  app.post('/api/sessions/start', (req, res) => {
+    const body = req.body as {
+      sessionId?: string;
+      state?: CompactGameState;
+    } | null;
+
+    if (!body || typeof body.sessionId !== 'string' || !body.sessionId.trim() || !body.state) {
+      res.status(400).json({ error: 'Invalid session start payload', code: 'INVALID_REQUEST' });
+      return;
+    }
+
+    const record = store.upsertSessionSnapshot({
+      sessionId: body.sessionId.trim().slice(0, 64),
+      state: sanitizeCompactState(body.state),
+      lastTier: 'OFFLINE_RADIO',
+      gameOver: false,
+      endingType: 'NONE',
+    });
+
+    res.json({ ok: true, session: record });
+  });
+
+  app.post('/api/sessions/sync', (req, res) => {
+    const body = req.body as {
+      sessionId?: string;
+      state?: CompactGameState;
+      gameOver?: boolean;
+      endingType?: 'NONE' | 'RESCUE' | 'LOST_SIGNAL';
+    } | null;
+
+    if (!body || typeof body.sessionId !== 'string' || !body.sessionId.trim() || !body.state) {
+      res.status(400).json({ error: 'Invalid session sync payload', code: 'INVALID_REQUEST' });
+      return;
+    }
+
+    const record = store.upsertSessionSnapshot({
+      sessionId: body.sessionId.trim().slice(0, 64),
+      state: sanitizeCompactState(body.state),
+      gameOver: body.gameOver,
+      endingType: body.endingType,
+    });
+
+    res.json({ ok: true, session: record });
   });
 
   app.post('/api/sessions/log', (req, res) => {
@@ -215,6 +262,9 @@ export function createApp(
         ...req.body,
         state: cleanState,
         last_summary: req.body.last_summary.slice(0, 400),
+        ...(typeof req.body.player_transcript === 'string' && req.body.player_transcript.trim()
+          ? { player_transcript: req.body.player_transcript.trim().slice(0, 500) }
+          : {}),
         ...(req.body.campaign_seed
           ? { campaign_seed: sanitizeCampaignSeed(req.body.campaign_seed) }
           : {}),
@@ -232,7 +282,7 @@ export function createApp(
         store.recordDecision({
           sessionId,
           priorState: cleanState,
-          playerAction: '[VOICE PTT TRANSMISSION]',
+          playerAction: cleanBody.player_transcript || '[VOICE PTT TRANSMISSION]',
           envelope,
         });
       }
@@ -279,7 +329,10 @@ export function createApp(
 
   if (serveSpa && fs.existsSync(distDir)) {
     app.use(express.static(distDir));
-    app.get(/^\/(?!api(?:\/|$)).*/, (_req, res) => {
+    app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
+      if (req.path === '/director' || req.path.startsWith('/director/')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      }
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

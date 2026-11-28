@@ -50,7 +50,10 @@ import {
   resumePreviousSession,
   saveSession,
 } from './engine/sessionStorage.ts';
-import { resolveTurn } from './engine/turnOrchestrator.ts';
+import {
+  broadcastSessionSync,
+  resolveTurn,
+} from './engine/turnOrchestrator.ts';
 import { useGamepad } from './hooks/useGamepad.ts';
 import { usePushToTalk } from './hooks/usePushToTalk.ts';
 
@@ -63,12 +66,36 @@ function formatTxTimer(seconds: number): string {
   return `${mins}:${rem < 10 ? `0${rem}` : rem}`;
 }
 
-function seedCampaignSession(sessionId: string): void {
+function seedCampaignSession(session: GameSession): void {
+  const compact: CompactGameState = {
+    turn: session.turn,
+    act: session.act,
+    location: session.location,
+    stats: session.stats,
+    inventory: session.inventory,
+    memory_facts: session.memory_facts.slice(-8),
+    scene_mood: session.scene_mood,
+  };
+
+  void fetch('/api/sessions/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: session.sessionId, state: compact }),
+  })
+    .then(() => {
+      broadcastSessionSync(session.sessionId, 'start');
+    })
+    .catch(() => {});
+
   void fetch('/api/campaign/seed', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId }),
-  }).catch(() => {});
+    body: JSON.stringify({ sessionId: session.sessionId }),
+  })
+    .then(() => {
+      broadcastSessionSync(session.sessionId, 'start');
+    })
+    .catch(() => {});
 }
 
 function isDirectorRoute(): boolean {
@@ -127,7 +154,7 @@ function PlayerConsole() {
   useEffect(() => {
     if (createdFreshRef.current) {
       createdFreshRef.current = false;
-      seedCampaignSession(session.sessionId);
+      seedCampaignSession(session);
     }
     // Only seed on initial fresh mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,8 +275,9 @@ function PlayerConsole() {
         trust: nextStatsForVoice.trust,
         battery: nextStatsForVoice.battery,
       });
+      broadcastSessionSync(session.sessionId, 'turn');
     },
-    [session.stats]
+    [session.stats, session.sessionId]
   );
 
   const dispatchAction = useCallback(
@@ -492,6 +520,37 @@ function PlayerConsole() {
         transcript: [...prev.transcript, entry],
       };
     });
+
+    const nextCraftStats = clampStats({
+      ...session.stats,
+      scrap: session.stats.scrap - tool.scrapCost,
+      battery: session.stats.battery - tool.batteryCost,
+    });
+    const nextCraftState: CompactGameState = {
+      turn: session.turn,
+      act: session.act,
+      location: session.location,
+      stats: nextCraftStats,
+      inventory: [...session.inventory, tool.id],
+      memory_facts: Array.from(
+        new Set([...session.memory_facts, `Put together ${tool.name}`])
+      ).slice(-8),
+      scene_mood: session.scene_mood,
+    };
+    void fetch('/api/sessions/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: session.sessionId,
+        state: nextCraftState,
+        gameOver: session.game_over,
+        endingType: session.ending_type,
+      }),
+    })
+      .then(() => {
+        broadcastSessionSync(session.sessionId, 'sync');
+      })
+      .catch(() => {});
   };
 
   const handleUnlockRadio = () => {
@@ -536,7 +595,7 @@ function PlayerConsole() {
     setResumableId(getResumableSessionId(fresh.sessionId));
     setCustomInput('');
     setBootLocked(true);
-    seedCampaignSession(fresh.sessionId);
+    seedCampaignSession(fresh);
   };
 
   const handleResumePrevious = () => {

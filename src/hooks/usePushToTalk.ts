@@ -251,6 +251,9 @@ export function usePushToTalk({
                 sessionId: readSessionId(),
                 state: readState(),
                 last_summary: readSummary(),
+                ...(capturedSpeech.trim()
+                  ? { player_transcript: capturedSpeech.trim().slice(0, 500) }
+                  : {}),
                 audio: {
                   data: base64,
                   mimeType: normalizedMime,

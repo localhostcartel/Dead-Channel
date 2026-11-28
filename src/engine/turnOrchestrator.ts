@@ -9,6 +9,22 @@ import {
 
 const CLIENT_PROXY_TIMEOUT_MS = 18000;
 
+export function broadcastSessionSync(
+  sessionId: string | undefined,
+  event: 'turn' | 'start' | 'sync' = 'turn'
+): void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined' || !sessionId) {
+    return;
+  }
+  try {
+    const channel = new BroadcastChannel('dead-channel-sync');
+    channel.postMessage({ sessionId, event, timestamp: Date.now() });
+    channel.close();
+  } catch {
+    // Ignore BroadcastChannel errors in restricted environments
+  }
+}
+
 function logFallbackDecisionSilently(
   req: TurnRequest,
   envelope: TurnEnvelope
@@ -23,7 +39,11 @@ function logFallbackDecisionSilently(
       playerAction: req.player_action.text,
       envelope,
     }),
-  }).catch(() => {});
+  })
+    .then(() => {
+      broadcastSessionSync(req.sessionId, 'turn');
+    })
+    .catch(() => {});
 }
 
 export async function resolveTurn(

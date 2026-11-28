@@ -44,30 +44,36 @@ function formatConfidence(value: number | undefined): string {
 export function DirectorView() {
   const [sessions, setSessions] = useState<SessionSummaryItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [followLatest, setFollowLatest] = useState(true);
   const [detail, setDetail] = useState<SessionLogRecord | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(async () => {
     try {
-      const listResp = await fetch('/api/sessions');
+      const listResp = await fetch('/api/sessions', { cache: 'no-store' });
       if (!listResp.ok) {
         throw new Error(`HTTP ${listResp.status}`);
       }
       const listJson = (await listResp.json()) as { sessions: SessionSummaryItem[] };
       setSessions(listJson.sessions);
 
-      const targetId =
-        selectedId && listJson.sessions.some((s) => s.sessionId === selectedId)
+      const latestId = listJson.sessions[0]?.sessionId ?? null;
+      const targetId = followLatest
+        ? latestId
+        : selectedId && listJson.sessions.some((s) => s.sessionId === selectedId)
           ? selectedId
-          : listJson.sessions[0]?.sessionId ?? null;
+          : latestId;
 
       if (targetId && targetId !== selectedId) {
         setSelectedId(targetId);
       }
 
       if (targetId) {
-        const detailResp = await fetch(`/api/sessions/${encodeURIComponent(targetId)}`);
+        const detailResp = await fetch(
+          `/api/sessions/${encodeURIComponent(targetId)}`,
+          { cache: 'no-store' }
+        );
         if (detailResp.ok) {
           const detailJson = (await detailResp.json()) as { session: SessionLogRecord };
           setDetail(detailJson.session);
@@ -81,14 +87,30 @@ export function DirectorView() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach /api/sessions');
     }
-  }, [selectedId]);
+  }, [followLatest, selectedId]);
 
   useEffect(() => {
     void fetchDashboard();
     const timer = window.setInterval(() => {
       void fetchDashboard();
-    }, 3000);
-    return () => window.clearInterval(timer);
+    }, 1500);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel('dead-channel-sync');
+        channel.onmessage = () => {
+          void fetchDashboard();
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      window.clearInterval(timer);
+      channel?.close();
+    };
   }, [fetchDashboard]);
 
   const navigateToPlayer = () => {
@@ -110,17 +132,33 @@ export function DirectorView() {
                 DEAD CHANNEL // DIRECTOR &amp; JUDGE TELEMETRY
               </h1>
               <p className="font-mono text-[11px] text-zinc-400">
-                Hidden stats, Decisions API gate, active model tier, and Overseer campaign seed (polls every 3s)
+                Hidden stats, Decisions API gate, active model tier, and campaign seed (live 1.5s poll + tab sync)
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 font-mono text-xs">
-            {lastUpdated && (
-              <span className="text-[11px] text-zinc-500">
-                SYNCED {lastUpdated}
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              LIVE{lastUpdated ? ` · ${lastUpdated}` : ''}
+              {detail ? ` · T${detail.currentTurn}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setFollowLatest(true);
+                if (sessions[0]?.sessionId) {
+                  setSelectedId(sessions[0].sessionId);
+                }
+              }}
+              className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-[11px] transition ${
+                followLatest
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-amber-500/50'
+              }`}
+            >
+              {followLatest ? 'Auto-Following Latest' : 'Follow Latest'}
+            </button>
             <button
               type="button"
               onClick={() => void fetchDashboard()}
@@ -166,7 +204,10 @@ export function DirectorView() {
                   <button
                     key={s.sessionId}
                     type="button"
-                    onClick={() => setSelectedId(s.sessionId)}
+                    onClick={() => {
+                      setFollowLatest(false);
+                      setSelectedId(s.sessionId);
+                    }}
                     className={`w-full rounded-md border p-3 text-left transition ${
                       active
                         ? 'border-amber-500/60 bg-amber-500/10'
@@ -365,6 +406,12 @@ export function DirectorView() {
                       <div className="mt-2 text-zinc-100">
                         &gt; {d.player_action}
                       </div>
+
+                      {d.mara_reply && (
+                        <div className="mt-1 text-[11px] leading-snug text-zinc-400">
+                          Mara: {d.mara_reply}
+                        </div>
+                      )}
 
                       {/* Decisions API Pre-Gate Telemetry */}
                       {(d.decision_route || typeof d.decision_confidence === 'number') && (
