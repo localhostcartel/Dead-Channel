@@ -80,16 +80,16 @@ export function buildVocalDirection(
   const battery = vocalContext?.battery;
 
   if (typeof threat === 'number' && threat >= 65) {
-    return 'hushed, urgent whisper, mature woman out of breath, speaking close to walkie-talkie mic, tense fear';
+    return 'breathless, hushed, smoky whisper very close to the mic, urgent yet intimate, heart-racing tension';
   }
   if (typeof battery === 'number' && battery <= 25) {
-    return 'rushed, urgent, mature woman trying to get words out before the radio dies';
+    return 'urgent, low, breathless close-mic whisper, trying to keep you on the line before the signal dies';
   }
   if (typeof trust === 'number' && trust <= 35) {
-    return 'cold, clipped, guarded female operator, subtle suspicion and tired impatience';
+    return 'cool, husky, teasingly guarded female voice, sharp knowing edge, slow and suspicious';
   }
 
-  return `mature, grounded, weary female watchtower operator talking over static-heavy radio (${cleanTone})`;
+  return 'low, smoky, alluring female voice, warm and husky, speaking softly and close to a radio mic with calm confidence and subtle intrigue';
 }
 
 export interface GeminiTtsRestBody {
