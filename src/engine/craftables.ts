@@ -12,7 +12,7 @@ export const CRAFTABLES: CraftableDefinition[] = [
   {
     id: 'Signal Booster',
     name: 'Signal Booster',
-    description: 'Copper-coil repeater tuned to Overseer Band 7B.',
+    description: 'Boosts your walkie-talkie range so her voice stays clear in deep cover.',
     scrapCost: 25,
     batteryCost: 10,
     effectSummary: '+Trust, unlocks clean extraction lock',

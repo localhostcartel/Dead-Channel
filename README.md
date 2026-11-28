@@ -1,6 +1,6 @@
 # Dead Channel
 
-Dead Channel is a diegetic 1980s survival radio adaptive RPG set in ash-choked Sector 04, where you play as a field Runner communicating over Emergency Band 7B with Overseer, an operator stranded inside Bunker Zero. Every turn pairs deterministic state clamping and pre-turn action gating with multi-model Gemini narrative generation, voiced radio acting, and silent local fallback.
+Dead Channel is a diegetic 1980s survival radio adaptive RPG set in ash-choked Sector 04, where you talk over a handheld walkie-talkie with Overseer, an operator stranded inside Bunker Zero. Every turn pairs deterministic state clamping and pre-turn action gating with multi-model Gemini narrative generation, voiced radio acting, and silent local fallback.
 
 ## Problem & Solution
 
@@ -15,9 +15,9 @@ Dead Channel separates strict game state from AI acting:
 
 ## Key Features
 
-- **1980s Analog Radio UI with Hidden Stats**: The Player Console (`/`) models a forestry field transceiver with a boot acquisition lock, frequency tuning overlay, waveform banner, transcript log, and Field Pack workbench (`Crowbar`, `Signal Booster`, `Flare Gun`). Numeric `scrap`, `rations`, `battery`, `trust`, and `threat` values are hidden from the player and surfaced only through hardware lamps, interference bars, workbench readiness hints, and Overseer's vocal demeanor.
+- **Voice-First 1980s Radio UI with Hidden Stats**: The Player Console (`/`) is centered on natural voice conversation with a minimal top waveform/status bar, a spacious transcript, a compact gear strip (with a subtle flickering low-battery light only when battery is low), and quiet one-line suggested reply chips. Numeric `scrap`, `rations`, `battery`, `trust`, and `threat` values remain hidden from the player.
 - **State-Driven Overseer Voice & Web Audio DSP**: `server/tts.ts` sends clean dialogue to Gemini TTS (`Gacrux` for Overseer, `Charon` for System telemetry) via direct `v1beta` REST calls with `speech_metadata.style` dynamically driven by hidden `threat`, `battery`, and `trust` thresholds (wrapping raw PCM16 L16 responses into RIFF/WAV). On the client, `src/audio/radioAudioEngine.ts` processes speech through a Web Audio walkie-talkie chain (dynamics compressor at `-24 dB` / `6:1`, `1400 Hz` bandpass filter, soft-clip waveshaper, dry/wet delay room, open/close squelch clicks, carrier dead air, mood-driven ambient noise bed with ducking, and micro-dropouts during high threat or low battery), falling back cleanly to the browser Web Speech API when cloud TTS is unavailable.
-- **Push-to-Talk Voice & Gamepad Haptics**: Players can speak directly to Overseer using Tap or Hold Push-to-Talk (`MediaRecorder` up to 8 seconds posted to `/api/turn-audio`, with parallel browser `SpeechRecognition` transcript fallback to `/api/turn`). Connected gamepads support choice navigation, PTT, voice skip, and `dual-rumble` vibration feedback on danger turns, high threat spikes, or blocked actions.
+- **Tap, Hold & Auto-Listen Voice + Gamepad Haptics**: Players speak directly to Overseer via a prominent **Talk** button supporting **Tap** (default—tap to start, tap to send), **Hold**, and **Auto** (hands-free auto-listen after Overseer finishes speaking, using Web Audio RMS silence detection at `~1.6s` to auto-send, with instant manual **Send** and **Mute** controls). Audio clips (`MediaRecorder`) post to `/api/turn-audio` with parallel browser `SpeechRecognition` transcript fallback to `/api/turn`. Connected gamepads support reply selection, PTT, voice skip, and `dual-rumble` vibration feedback on danger turns or blocked actions.
 - **4-Tier Silent Fallback Chain**: Turns automatically cascade from Gemini 4 cloud models to Gemini 3.x cloud fallbacks, then to an in-browser WebGPU worker (`gemma3-1b-it-q4f16_1-MLC` via `@mlc-ai/web-llm`), and finally to a deterministic 3-Act Sector 04 story engine (`deterministic-sector04-3act-v2`).
 - **Live `/director` Judge & Telemetry View**: Visiting `/director` opens a real-time inspection dashboard (polling `/api/sessions` every 3 seconds) showing recent runs, exact hidden stats (`0-100`), the `gemini-4-carbon` hidden campaign seed (`overseer_motive`, `sector_twist`, `bunker_secret`), active model tier, fallback reasons, and per-turn `gemini-decision-1` probabilities and suspicion scores.
 
@@ -81,12 +81,12 @@ Open the local endpoints:
 
 | Input | Action |
 | --- | --- |
-| `1`, `2`, `3` | Trigger numbered choice card `1`, `2`, or `3` |
-| `/` | Focus the custom text transmission input |
-| Tap / Hold Mic Button | Toggle (`Tap` mode) or hold (`Hold` mode) Push-to-Talk voice recording (max 8s) |
+| `1`, `2`, `3` | Trigger suggested reply chip `1`, `2`, or `3` |
+| `/` | Focus the single-line text reply input |
+| **Talk** Button (`Tap` / `Hold` / `Auto`) | Tap to talk/send (default), hold to talk, or enable hands-free Auto-Listen with `~1.6s` silence auto-send |
 | `V` (hold) | Hold to record Push-to-Talk audio, release to transmit |
 | `Space` | Skip the currently playing voice beat |
-| Gamepad | D-pad Up/Down or Left Stick Y to highlight choices, `A` to confirm, `B` to skip voice, `X` (hold) for Push-to-Talk |
+| Gamepad | D-pad Up/Down or Left Stick Y to highlight replies, `A` to confirm, `B` to skip voice, `X` (hold) for Push-to-Talk |
 
 ## Testing & Verification
 

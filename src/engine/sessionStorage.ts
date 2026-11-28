@@ -16,14 +16,9 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
   const now = new Date().toISOString();
   const openingBeats = [
     {
-      speaker: 'System' as const,
-      tone: 'signal',
-      text: 'EMERGENCY BAND 7B LOCKED // SECTOR 04 ASHLINE PERIMETER // CARRIER ACTIVE.',
-    },
-    {
       speaker: 'Overseer' as const,
-      tone: 'static',
-      text: '<short pause> Copy, Runner? Don’t... don’t step into the open street yet. Stalkers sweep Sector 04 at dusk—tell me your play.',
+      tone: 'tense',
+      text: '<short pause> Hey... are you still there? Don’t step out into the road yet—I heard footsteps below the ridge. Talk to me, what can you see?',
     },
   ];
 
@@ -41,13 +36,13 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
       trust: 45,
       threat: 22,
     },
-    inventory: ['Handheld Transceiver', 'Water Filter'],
-    memory_facts: ['Runner established initial radio link on Emergency Band 7B'],
+    inventory: ['Field Radio', 'Flashlight'],
+    memory_facts: ['Made first voice contact with Overseer from Lookout Ridge'],
     scene_mood: 'tense',
     choices: [
-      { id: 'c1', label: 'Sweep the ranger shack lockers for salvage & cells', risk: 'low' },
-      { id: 'c2', label: 'Climb the rusted fire-lookout to triangulate Band 7B', risk: 'med' },
-      { id: 'c3', label: 'Sprint across the ash highway to the overturned convoy', risk: 'high' },
+      { id: 'c1', label: 'Check the ranger shack lockers for batteries', risk: 'low' },
+      { id: 'c2', label: 'Ask who she is and where she’s hiding', risk: 'med' },
+      { id: 'c3', label: 'Head down toward the wrecked trucks on the road', risk: 'high' },
     ],
     transcript: [
       {
@@ -55,7 +50,7 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
         turn: 0,
         act: 1,
         location: 'Sector 04 — Lookout Ridge',
-        playerAction: 'TUNED TO EMERGENCY BAND 7B',
+        playerAction: 'OPENED RADIO LINE',
         beats: openingBeats,
         actionStatus: 'VALID',
         tier: 'OFFLINE_RADIO',
@@ -64,7 +59,7 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
       },
     ],
     last_summary:
-      'Emergency Band 7B locked in Sector 04. Overseer warns of Stalkers sweeping at dusk and asks for your first move.',
+      'Overseer came through on the walkie-talkie warning about footsteps below Lookout Ridge and asked what you can see.',
     game_over: false,
     ending_type: 'NONE',
     last_tier: 'OFFLINE_RADIO',

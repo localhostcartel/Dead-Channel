@@ -80,7 +80,7 @@ function appendDiegeticStatCue(
       {
         speaker: 'Overseer',
         tone: 'whisper',
-        text: 'Wait—stop moving. <short pause> My rig is spiking right beside you... stay dead quiet.',
+        text: 'Wait—stop moving. <short pause> Something’s right outside your cover... stay dead quiet.',
       },
     ];
   }
@@ -90,7 +90,7 @@ function appendDiegeticStatCue(
       {
         speaker: 'Overseer',
         tone: 'clipped',
-        text: 'You’re breaking up bad—carrier’s thinning out. Keep it short, find cells.',
+        text: 'Your voice is breaking up bad—your radio battery is almost gone. Keep it short and look for fresh cells.',
       },
     ];
   }
@@ -100,7 +100,7 @@ function appendDiegeticStatCue(
       {
         speaker: 'Overseer',
         tone: 'concerned',
-        text: '<sigh> You sound winded over the mic... Grab sealed food if you spot any.',
+        text: '<sigh> You sound exhausted. Grab whatever sealed food you can find before you push further.',
       },
     ];
   }
@@ -110,7 +110,7 @@ function appendDiegeticStatCue(
       {
         speaker: 'Overseer',
         tone: 'guarded',
-        text: 'Just stick to the bearing I gave you. I’m not putting Bunker Zero’s grid on open air.',
+        text: 'Just stick to the landmarks I give you. I’m not telling you where I’m holed up yet.',
       },
     ];
   }
@@ -118,49 +118,48 @@ function appendDiegeticStatCue(
 }
 
 const CAMPAIGN_STAGES: CampaignStage[] = [
-  // ================= ACT I: ESTABLISH CONTACT (Turns 0-5) =================
+  // ================= ACT I: FIRST CONTACT (Turns 0-5) =================
   {
     act: 1,
     location: 'Sector 04 — Lookout Ridge',
     choices: [
-      { id: 'c1', label: 'Sweep the ranger shack lockers for salvage & cells', risk: 'low' },
-      { id: 'c2', label: 'Climb the rusted fire-lookout to triangulate Band 7B', risk: 'med' },
-      { id: 'c3', label: 'Sprint across the ash highway to the overturned convoy', risk: 'high' },
+      { id: 'c1', label: 'Check the ranger shack lockers for batteries', risk: 'low' },
+      { id: 'c2', label: 'Ask who she is and where she’s hiding', risk: 'med' },
+      { id: 'c3', label: 'Head down toward the wrecked trucks on the road', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /convoy|highway|sprint/.test(lower)) {
+      if (id === 'c3' || /truck|convoy|highway|road|sprint/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'telemetry', text: 'Boots crunch across vitrified asphalt. Convoy cargo latch forced open.' },
-            { speaker: 'Overseer', tone: 'urgent', text: '<gasp> Wait—no, get down! Thermal spikes just lit up behind that tanker... grab the copper and run!' },
+            { speaker: 'System', tone: 'observation', text: 'You pop the cargo latch on the wrecked truck and grab a coil of copper wire.' },
+            { speaker: 'Overseer', tone: 'urgent', text: '<gasp> Get down! Something just moved behind the tanker—grab what you have and get under cover!' },
           ],
           deltas: { scrap: 20, rations: 6, battery: -6, trust: 2, threat: 14 },
           newItems: inventory.includes('Copper Coil') ? [] : ['Copper Coil'],
-          memoryFacts: ['Risked the Sector 04 ash highway convoy early'],
+          memoryFacts: ['Risked the wrecked trucks on the road early'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /climb|lookout|triangulate/.test(lower)) {
+      if (id === 'c2' || /who|where|hiding|name|callsign|lookout|climb/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'steady', text: 'Clean bearing on your carrier wave. Stay low—wind carries sound across the Sector 04 basin.' },
-            { speaker: 'System', tone: 'signal', text: 'Band 7B bearing locked northeast toward Ranger Shack.' },
+            { speaker: 'Overseer', tone: 'steady', text: '<short pause> Just call me Overseer for now. I’m watching the valley from an old bunker—head down toward the ranger shack before dark settles.' },
           ],
           deltas: { scrap: 6, rations: -3, battery: -5, trust: 10, threat: 6 },
           newItems: [],
-          memoryFacts: ['Triangulated Overseer relay from Lookout Ridge'],
+          memoryFacts: ['Asked Overseer who she was from Lookout Ridge'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'salvage', text: 'Lockers yield corroded bolts, a dented ration tin, and loose wire.' },
-          { speaker: 'Overseer', tone: 'calm', text: 'Smart. Pack light and keep the handset warm inside your jacket. Head down toward the shack.' },
+          { speaker: 'System', tone: 'salvage', text: 'You find loose wire, a dented tin of food, and spare batteries in the lockers.' },
+          { speaker: 'Overseer', tone: 'calm', text: 'Good start. Keep that radio warm inside your jacket and ease down toward the ranger shack.' },
         ],
         deltas: { scrap: 14, rations: 8, battery: 4, trust: 5, threat: 2 },
         newItems: [],
-        memoryFacts: ['Swept Lookout lockers cautiously'],
+        memoryFacts: ['Checked Lookout lockers cautiously'],
         mood: 'calm',
       };
     },
@@ -169,57 +168,56 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 1,
     location: 'Sector 04 — Ashline Ranger Shack',
     choices: [
-      { id: 'c1', label: 'Siphon dry-cells from the ranger desk radio rig', risk: 'low' },
-      { id: 'c2', label: 'Check the pinned sector map and ask Overseer their callsign', risk: 'low' },
-      { id: 'c3', label: 'Break the padlocked storeroom crate open', risk: 'med' },
+      { id: 'c1', label: 'Pull spare batteries from the ranger desk', risk: 'low' },
+      { id: 'c2', label: 'Look at the pinned valley map and talk it over', risk: 'low' },
+      { id: 'c3', label: 'Force open the padlocked storeroom crate', risk: 'med' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasCrowbar = inventory.includes('Crowbar');
-      if (id === 'c3' || /crate|storeroom|padlock|break/.test(lower)) {
+      if (id === 'c3' || /crate|storeroom|padlock|break|open/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'salvage',
               text: hasCrowbar
-                ? 'Crowbar pops the padlock cleanly with minimal clang.'
-                : 'Hasp snaps loudly against rusted steel, echoing across the clearing.',
+                ? 'Your crowbar pops the padlock quietly and you pull out a fresh battery pack.'
+                : 'The padlock snaps with a loud crack that echoes through the clearing.',
             },
             {
               speaker: 'Overseer',
               tone: hasCrowbar ? 'impressed' : 'sharp',
               text: hasCrowbar
-                ? 'Quiet work. Whatever you pulled out of there, hold onto it.'
-                : 'Did you just smash a lock?! Keep moving before something investigates that noise.',
+                ? 'Nice and quiet. Hang onto whatever you pulled out of there.'
+                : 'Did you just smash that lock?! Keep moving before something comes looking for that noise.',
             },
           ],
           deltas: { scrap: hasCrowbar ? 18 : 14, rations: 6, battery: -4, trust: 3, threat: hasCrowbar ? 4 : 12 },
           newItems: inventory.includes('Dry-Cell Pack') ? [] : ['Dry-Cell Pack'],
-          memoryFacts: ['Breached Ranger Shack storeroom crate'],
+          memoryFacts: ['Opened Ranger Shack storeroom crate'],
           mood: hasCrowbar ? 'tense' : 'danger',
         };
       }
-      if (id === 'c2' || /map|callsign|who|name/.test(lower)) {
+      if (id === 'c2' || /map|talk|who|name|where/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'guarded', text: '<short pause> Doesn’t matter who I was—just call me Overseer. That map marks Substation Echo-4 two ridges east.' },
-            { speaker: 'System', tone: 'signal', text: 'Route waypoint plotted: Substation Echo-4.' },
+            { speaker: 'Overseer', tone: 'guarded', text: '<short pause> See the red grease-pencil line on that wall map? Follow it east to the old substation—I’ll keep eyes on the ridge for you.' },
           ],
           deltas: { scrap: 4, rations: -3, battery: -4, trust: 10, threat: 3 },
           newItems: [],
-          memoryFacts: ['Asked Overseer for their callsign at Ranger Shack'],
+          memoryFacts: ['Checked the valley map with Overseer at Ranger Shack'],
           mood: 'calm',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'power', text: 'Recovered usable charge from ranger desk battery bank.' },
-          { speaker: 'Overseer', tone: 'relieved', text: 'That cleaned up your carrier noise. Keep moving east toward Substation Echo-4.' },
+          { speaker: 'System', tone: 'power', text: 'You swap in dry batteries from the ranger desk.' },
+          { speaker: 'Overseer', tone: 'relieved', text: 'Oh, thank goodness—you sound way clearer now. Head east toward the substation when you’re ready.' },
         ],
         deltas: { scrap: 6, rations: -3, battery: 12, trust: 4, threat: 3 },
         newItems: [],
-        memoryFacts: ['Harvested desk cells at Ranger Shack'],
+        memoryFacts: ['Swapped in desk batteries at Ranger Shack'],
         mood: 'calm',
       };
     },
@@ -228,53 +226,53 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 1,
     location: 'Sector 04 — Substation Echo-4',
     choices: [
-      { id: 'c1', label: 'Tap the auxiliary breaker bus for handset charge', risk: 'low' },
-      { id: 'c2', label: 'Pry the sealed tool-crib hatch for industrial scrap', risk: 'med' },
-      { id: 'c3', label: 'Trigger the substation klaxon to lure patrols west', risk: 'high' },
+      { id: 'c1', label: 'Recharge your gear off the backup breaker box', risk: 'low' },
+      { id: 'c2', label: 'Check the locked tool shed for metal and fuses', risk: 'med' },
+      { id: 'c3', label: 'Set off the yard horn to pull patrols west', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasCrowbar = inventory.includes('Crowbar');
-      if (id === 'c3' || /klaxon|siren|lure/.test(lower)) {
+      if (id === 'c3' || /klaxon|siren|horn|lure/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'alert', text: 'Substation horn shrieks across the valley floor.' },
-            { speaker: 'Overseer', tone: 'alarmed', text: 'Are you out of your mind?! Wait—they’re chasing the west pylon. Cut through the culvert now!' },
+            { speaker: 'System', tone: 'alert', text: 'The substation horn blares across the valley floor.' },
+            { speaker: 'Overseer', tone: 'alarmed', text: 'Are you crazy?! Okay—wait, they’re running toward the west fence. Slip into the drainage culvert now!' },
           ],
           deltas: { scrap: 8, rations: -4, battery: -10, trust: -6, threat: -12 },
           newItems: [],
-          memoryFacts: ['Triggered Echo-4 klaxon as a loud diversion'],
+          memoryFacts: ['Triggered substation horn as a diversion'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /pry|tool|crib|hatch/.test(lower)) {
+      if (id === 'c2' || /pry|tool|shed|crib|hatch/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'salvage',
-              text: hasCrowbar ? 'Crowbar slips under the hatch seamlessly.' : 'Steel groans as you force the hatch open.',
+              text: hasCrowbar ? 'Your crowbar eases the shed door open without a sound.' : 'Rusted metal groans loudly as you force the shed door.',
             },
             {
               speaker: 'Overseer',
               tone: 'focused',
-              text: 'Grab the relay fuses and clear the yard before dusk settles.',
+              text: 'Grab those spare fuses and get out of the yard before dusk settles in.',
             },
           ],
           deltas: { scrap: hasCrowbar ? 22 : 14, rations: -4, battery: -4, trust: 6, threat: hasCrowbar ? 4 : 10 },
           newItems: inventory.includes('Relay Fuse') ? [] : ['Relay Fuse'],
-          memoryFacts: ['Salvaged Echo-4 tool crib'],
+          memoryFacts: ['Salvaged Substation Echo-4 tool shed'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'power', text: 'Alligator clips draw steady trickle current from Echo-4.' },
-          { speaker: 'Overseer', tone: 'warm', text: 'Audio just jumped ten decibels. Good work, Runner.' },
+          { speaker: 'System', tone: 'power', text: 'You top off your radio battery from the backup breaker box.' },
+          { speaker: 'Overseer', tone: 'warm', text: 'That helped a lot—I can hear you loud and clear now. Good work.' },
         ],
         deltas: { scrap: 5, rations: -3, battery: 14, trust: 6, threat: 4 },
         newItems: [],
-        memoryFacts: ['Recharged transceiver at Echo-4'],
+        memoryFacts: ['Recharged radio at Substation Echo-4'],
         mood: 'calm',
       };
     },
@@ -283,44 +281,44 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 1,
     location: 'Sector 04 — Cooling Culvert',
     choices: [
-      { id: 'c1', label: 'Wade quietly through the icy culvert', risk: 'low' },
-      { id: 'c2', label: 'Search the maintenance grate for dropped rations', risk: 'med' },
-      { id: 'c3', label: 'Cut across the open turbine bridge to save time', risk: 'high' },
+      { id: 'c1', label: 'Wade quietly through the cold culvert tunnel', risk: 'low' },
+      { id: 'c2', label: 'Check the maintenance shelf for leftover food', risk: 'med' },
+      { id: 'c3', label: 'Run across the open bridge to save time', risk: 'high' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /bridge|turbine|open/.test(lower)) {
+      if (id === 'c3' || /bridge|turbine|open|run/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'urgent', text: 'Get off that span! Something with two legs just crossed the floodwall behind you!' },
-            { speaker: 'System', tone: 'hazard', text: 'Crossed turbine deck at a dead sprint.' },
+            { speaker: 'Overseer', tone: 'urgent', text: 'Get off that bridge! Something just stepped onto the concrete behind you—run!' },
+            { speaker: 'System', tone: 'hazard', text: 'You sprint across the open span and drop behind cover.' },
           ],
           deltas: { scrap: 10, rations: -5, battery: -5, trust: 2, threat: 14 },
           newItems: [],
-          memoryFacts: ['Sprinted across the exposed turbine bridge'],
+          memoryFacts: ['Sprinted across the exposed bridge'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /grate|ration|food/.test(lower)) {
+      if (id === 'c2' || /shelf|grate|ration|food|eat/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Pulled vacuum-sealed field biscuits from the maintenance shelf.' },
-            { speaker: 'Overseer', tone: 'steady', text: 'Eat half now, save half. We’re nowhere near the ridge yet.' },
+            { speaker: 'System', tone: 'salvage', text: 'You pull vacuum-sealed field biscuits off the maintenance shelf.' },
+            { speaker: 'Overseer', tone: 'steady', text: 'Eat half now and pocket the rest. We still have a long way to go.' },
           ],
           deltas: { scrap: 4, rations: 16, battery: -4, trust: 4, threat: 5 },
           newItems: [],
-          memoryFacts: ['Recovered sealed biscuits inside Cooling Culvert'],
+          memoryFacts: ['Found sealed biscuits inside Cooling Culvert'],
           mood: 'calm',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'stealth', text: 'Concrete walls mask your thermal signature under the mist.' },
-          { speaker: 'Overseer', tone: 'quiet', text: 'Smart and quiet. That’s how you stay off their sweep.' },
+          { speaker: 'System', tone: 'stealth', text: 'Thick concrete walls hide your movement beneath the mist.' },
+          { speaker: 'Overseer', tone: 'quiet', text: 'Smart and quiet. That’s how you stay ahead of them.' },
         ],
         deltas: { scrap: 3, rations: -4, battery: -4, trust: 6, threat: -8 },
         newItems: [],
-        memoryFacts: ['Used Cooling Culvert to drop thermal signature'],
+        memoryFacts: ['Slipped quietly through Cooling Culvert'],
         mood: 'calm',
       };
     },
@@ -329,44 +327,43 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 1,
     location: 'Sector 04 — Signal Pylon',
     choices: [
-      { id: 'c1', label: 'Reset the pylon relay switch to stabilize Band 7B', risk: 'low' },
-      { id: 'c2', label: 'Strip copper windings from the fallen pylon transformer', risk: 'med' },
-      { id: 'c3', label: 'Scan surrounding treeline with your transceiver strobe', risk: 'high' },
+      { id: 'c1', label: 'Ask if she can still see you from her monitors', risk: 'low' },
+      { id: 'c2', label: 'Strip copper wire from the downed utility pole', risk: 'med' },
+      { id: 'c3', label: 'Sweep the dark treeline with your flashlight', risk: 'high' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /strobe|scan|treeline/.test(lower)) {
+      if (id === 'c3' || /flashlight|strobe|scan|treeline|light/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'warning', text: 'Strobe beam catches pale eyes blinking between charred pines.' },
-            { speaker: 'Overseer', tone: 'sharp', text: 'Kill that light! Never flash into the treeline after dusk!' },
+            { speaker: 'System', tone: 'warning', text: 'Your beam catches pale eyes blinking between charred pines.' },
+            { speaker: 'Overseer', tone: 'sharp', text: 'Kill that light! Never shine a beam into the trees after dark!' },
           ],
           deltas: { scrap: 6, rations: -4, battery: -8, trust: -4, threat: 15 },
           newItems: [],
-          memoryFacts: ['Flashed treeline near Signal Pylon and drew attention'],
+          memoryFacts: ['Shone a light into the treeline near the pylon'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /strip|copper|transformer/.test(lower)) {
+      if (id === 'c2' || /strip|copper|wire|pole|transformer/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Coiled heavy-gauge copper and braided shielding into pack.' },
-            { speaker: 'Overseer', tone: 'focused', text: 'Enough metal there to build real gear if you keep your head down.' },
+            { speaker: 'System', tone: 'salvage', text: 'You coil heavy copper wire and metal brackets into your pack.' },
+            { speaker: 'Overseer', tone: 'focused', text: 'Good scrap—that’ll help if you need to put together better gear later.' },
           ],
           deltas: { scrap: 18, rations: -4, battery: -4, trust: 4, threat: 6 },
           newItems: [],
-          memoryFacts: ['Stripped fallen Signal Pylon transformer'],
+          memoryFacts: ['Salvaged copper wire from fallen pylon'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'Overseer', tone: 'relieved', text: 'There—the pylon booster just kicked in. I can keep you on air deeper into the Bleed Zone now.' },
-          { speaker: 'System', tone: 'signal', text: 'Carrier lock extended across Sector 04 inner perimeter.' },
+          { speaker: 'Overseer', tone: 'relieved', text: 'Yeah, I’ve got your movement on the valley map. Stay with me—I won’t let you walk blind out there.' },
         ],
         deltas: { scrap: 4, rations: -3, battery: 6, trust: 12, threat: 2 },
         newItems: [],
-        memoryFacts: ['Restored Signal Pylon relay for Band 7B'],
+        memoryFacts: ['Checked in with Overseer under Signal Pylon'],
         mood: 'calm',
       };
     },
@@ -375,40 +372,39 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 1,
     location: 'Sector 04 — Perimeter Fence',
     choices: [
-      { id: 'c1', label: 'Slip under the eroded fence drainage gap', risk: 'low' },
-      { id: 'c2', label: 'Ask Overseer what really lies inside the Bleed Zone', risk: 'low' },
-      { id: 'c3', label: 'Loot the abandoned guardhouse beside the gate', risk: 'med' },
+      { id: 'c1', label: 'Crawl under the gap in the fence silently', risk: 'low' },
+      { id: 'c2', label: 'Ask where we’re actually trying to get to', risk: 'low' },
+      { id: 'c3', label: 'Search the abandoned guardhouse by the gate', risk: 'med' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /loot|guardhouse|gate/.test(lower)) {
+      if (id === 'c3' || /loot|guardhouse|gate|search/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Recovered brass shell casings, scrap steel, and emergency rations.' },
-            { speaker: 'Overseer', tone: 'tense', text: 'You’re crossing into Act Two territory now, Runner. The Bleed Zone eats careless scavengers.' },
+            { speaker: 'System', tone: 'salvage', text: 'You find brass casings, scrap steel, and emergency food.' },
+            { speaker: 'Overseer', tone: 'tense', text: 'Be careful once you cross that fence. The valley floor ahead is a lot worse than the ridge.' },
           ],
           deltas: { scrap: 16, rations: 10, battery: -5, trust: 4, threat: 8 },
           newItems: inventory.includes('Brass Casings') ? [] : ['Brass Casings'],
-          memoryFacts: ['Looted Perimeter Fence guardhouse before entering Bleed Zone'],
+          memoryFacts: ['Searched Perimeter Fence guardhouse'],
           mood: 'tense',
         };
       }
-      if (id === 'c2' || /ask|what|bleed|why/.test(lower)) {
+      if (id === 'c2' || /ask|where|what|bleed|why|evac/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'somber', text: 'Evac birds won’t land inside the valley floor—ash jams their turbines. The only pickup point left is Dead Man’s Mast, two sectors north.' },
-            { speaker: 'System', tone: 'signal', text: 'Entering Sector 04 Bleed Zone.' },
+            { speaker: 'Overseer', tone: 'somber', text: 'Rescue choppers can’t land down in the ash. Our only shot out is the high ridge tower two miles north—Dead Man’s Mast.' },
           ],
           deltas: { scrap: 4, rations: -4, battery: -4, trust: 12, threat: 4 },
           newItems: [],
-          memoryFacts: ['Learned evac requires reaching Dead Man’s Mast'],
+          memoryFacts: ['Learned rescue pickup is at Dead Man’s Mast'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'stealth', text: 'Cleared perimeter wire without tripping tension bells.' },
-          { speaker: 'Overseer', tone: 'steady', text: 'Welcome to the Bleed Zone. Watch your pack and trust your ears.' },
+          { speaker: 'System', tone: 'stealth', text: 'You slip under the wire without rattling the fence.' },
+          { speaker: 'Overseer', tone: 'steady', text: 'You’re in the valley now. Watch your footing and keep talking to me.' },
         ],
         deltas: { scrap: 6, rations: -4, battery: -4, trust: 6, threat: -4 },
         newItems: [],
@@ -418,52 +414,51 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     },
   },
 
-  // ================= ACT II: EXPLORATION & CRAFTING (Turns 6-13) =================
+  // ================= ACT II: THROUGH THE VALLEY (Turns 6-13) =================
   {
     act: 2,
     location: 'Sector 04 — Bleed Zone Margin',
     choices: [
-      { id: 'c1', label: 'Follow Overseer’s old firebreak trail through pine ash', risk: 'med' },
-      { id: 'c2', label: 'Harvest resin and scrap from burnt utility poles', risk: 'low' },
-      { id: 'c3', label: 'Cut straight into the derailed rail yard for supplies', risk: 'high' },
+      { id: 'c1', label: 'Follow her old firebreak trail through the pines', risk: 'med' },
+      { id: 'c2', label: 'Gather scrap from the burned utility poles', risk: 'low' },
+      { id: 'c3', label: 'Cut straight into the derailed train yard', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasBooster = inventory.includes('Signal Booster');
-      if (id === 'c3' || /rail|cut|derail/.test(lower)) {
+      if (id === 'c3' || /rail|train|cut|derail/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'hazard', text: 'Ash mist stings your throat inside the rail yard corridor.' },
-            { speaker: 'Overseer', tone: 'urgent', text: 'Two silhouettes pacing the freight cars! Hug the undercarriage and stay dead quiet!' },
+            { speaker: 'System', tone: 'hazard', text: 'Cold ash stings your throat as you slip between the rusted train cars.' },
+            { speaker: 'Overseer', tone: 'urgent', text: 'Two shapes pacing right beside those freight cars! Duck under the axles and don’t breathe!' },
           ],
           deltas: { scrap: 16, rations: 12, battery: -6, trust: 2, threat: 14 },
           newItems: [],
-          memoryFacts: ['Braved Bleed Zone rail yard approach'],
+          memoryFacts: ['Cut into the derailed train yard'],
           mood: 'danger',
         };
       }
-      if (id === 'c1' || /firebreak|trail|booster/.test(lower)) {
+      if (id === 'c1' || /firebreak|trail|booster|pine/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'Overseer',
               tone: 'reflective',
               text: hasBooster
-                ? 'With your Signal Booster singing, I can steer you around every sinkhole. I walked this ridge six winters ago.'
-                : 'Left at the charred cedar, then forty paces downslope. Static is chewing my markers—watch your step.',
+                ? 'Your signal is crystal clear with that booster—left at the burnt cedar, forty paces down. I hiked this trail six winters ago.'
+                : 'Left at the burnt cedar, then forty paces downslope. Watch your boots—the ash hides deep holes.',
             },
-            { speaker: 'System', tone: 'status', text: 'Navigated pine firebreak cleanly.' },
           ],
           deltas: { scrap: 8, rations: -4, battery: hasBooster ? -3 : -7, trust: hasBooster ? 14 : 8, threat: 3 },
           newItems: [],
-          memoryFacts: ['Overseer recalled walking the Bleed Zone firebreak six winters ago'],
+          memoryFacts: ['Overseer recalled hiking the firebreak six winters ago'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'salvage', text: 'Gathered steel brackets and dry tinder from utility poles.' },
-          { speaker: 'Overseer', tone: 'calm', text: 'Steady pace, Runner. Keep building out your kit.' },
+          { speaker: 'System', tone: 'salvage', text: 'You gather steel brackets and dry kindling from the fallen poles.' },
+          { speaker: 'Overseer', tone: 'calm', text: 'Steady pace. Keep checking your pack as we go.' },
         ],
         deltas: { scrap: 14, rations: -4, battery: -3, trust: 4, threat: 4 },
         newItems: [],
@@ -476,97 +471,97 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Flooded Rail Yard',
     choices: [
-      { id: 'c1', label: 'Wade into the sunken dining car for sealed MREs', risk: 'med' },
-      { id: 'c2', label: 'Climb the signal gantry to check battery relay boxes', risk: 'low' },
-      { id: 'c3', label: 'Pry the derailed hazmat locker for rare salvage', risk: 'high' },
+      { id: 'c1', label: 'Wade into the sunken dining car for food', risk: 'med' },
+      { id: 'c2', label: 'Climb the signal bridge for spare batteries', risk: 'low' },
+      { id: 'c3', label: 'Pry open the derailed supply locker', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasCrowbar = inventory.includes('Crowbar');
-      if (id === 'c3' || /hazmat|pry|locker/.test(lower)) {
+      if (id === 'c3' || /hazmat|pry|locker|supply/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'salvage',
               text: hasCrowbar
-                ? 'Crowbar pops the rusted seal cleanly; found magnesium tubes and lithium coils.'
-                : 'Heavy lock cracks with a metallic echo across the water.',
+                ? 'Your crowbar pops the seal cleanly; you grab magnesium tubes and spare cells.'
+                : 'The heavy lock cracks with a sharp metallic echo across the water.',
             },
             { speaker: 'Overseer', tone: 'tense', text: 'Watch the ripples in that floodwater—something heard you.' },
           ],
           deltas: { scrap: hasCrowbar ? 24 : 16, rations: -5, battery: 6, trust: 4, threat: hasCrowbar ? 5 : 14 },
           newItems: inventory.includes('Magnesium Tube') ? [] : ['Magnesium Tube'],
-          memoryFacts: ['Cracked hazmat locker in Flooded Rail Yard'],
+          memoryFacts: ['Opened supply locker in Flooded Rail Yard'],
           mood: hasCrowbar ? 'tense' : 'danger',
         };
       }
-      if (id === 'c2' || /gantry|battery|climb/.test(lower)) {
+      if (id === 'c2' || /gantry|bridge|battery|climb/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'power', text: 'Spliced dry backup cell from overhead rail gantry.' },
-            { speaker: 'Overseer', tone: 'steady', text: 'Good eye. Every spare milliamp counts up on the ridge.' },
+            { speaker: 'System', tone: 'power', text: 'You pull a dry backup battery from the overhead signal box.' },
+            { speaker: 'Overseer', tone: 'steady', text: 'Nice find. We’re going to need all the battery we can save for the climb.' },
           ],
           deltas: { scrap: 6, rations: -4, battery: 14, trust: 6, threat: 4 },
           newItems: [],
-          memoryFacts: ['Recovered rail gantry backup battery'],
+          memoryFacts: ['Recovered rail bridge backup battery'],
           mood: 'calm',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'salvage', text: 'Found dry emergency ration bricks stacked above the waterline.' },
-          { speaker: 'Overseer', tone: 'relieved', text: 'Eat while you can. Next stretch up to the shed is steep.' },
+          { speaker: 'System', tone: 'salvage', text: 'You find dry ration packs stacked above the waterline.' },
+          { speaker: 'Overseer', tone: 'relieved', text: 'Eat something now while it’s quiet. The climb ahead is steep.' },
         ],
         deltas: { scrap: 6, rations: 18, battery: -4, trust: 5, threat: 5 },
         newItems: [],
-        memoryFacts: ['Scavenged MREs from sunken dining car'],
+        memoryFacts: ['Found food inside sunken dining car'],
         mood: 'calm',
       };
     },
   },
   {
     act: 2,
-    location: 'Sector 04 — Signal Maintenance Shed',
+    location: 'Sector 04 — Maintenance Shed',
     choices: [
-      { id: 'c1', label: 'Use the shed bench to organize salvage and rest', risk: 'low' },
-      { id: 'c2', label: 'Search the foreman’s cabinet for radio schematics', risk: 'med' },
-      { id: 'c3', label: 'Tap the underground junction line for quick power', risk: 'high' },
+      { id: 'c1', label: 'Catch your breath inside and check your gear', risk: 'low' },
+      { id: 'c2', label: 'Search the foreman’s desk for ridge maps', risk: 'med' },
+      { id: 'c3', label: 'Tap the junction box for a quick charge', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /junction|tap|underground/.test(lower)) {
+      if (id === 'c3' || /junction|tap|charge|box/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'power', text: 'Arc flash lights the shed window for half a second; handset battery surges.' },
-            { speaker: 'Overseer', tone: 'alarmed', text: 'Careful! That arc blew a breaker on my grid monitor—and something outside definitely saw the flash!' },
+            { speaker: 'System', tone: 'power', text: 'Sparks flare briefly across the shed window as your battery charges.' },
+            { speaker: 'Overseer', tone: 'alarmed', text: 'Careful! That flash lit up the whole yard—get out the back door!' },
           ],
           deltas: { scrap: 4, rations: -4, battery: 20, trust: -4, threat: 14 },
           newItems: [],
-          memoryFacts: ['Tapped live underground junction at Maintenance Shed'],
+          memoryFacts: ['Tapped live junction box at Maintenance Shed'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /cabinet|schematic|foreman/.test(lower)) {
+      if (id === 'c2' || /cabinet|desk|map|schematic|foreman/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Found laminated mast wiring chart and copper jumpers.' },
-            { speaker: 'Overseer', tone: 'impressed', text: 'Those schematics match the Dead Man’s Mast uplink box. Keep them dry!' },
+            { speaker: 'System', tone: 'salvage', text: 'You find laminated trail charts for the ridge tower and copper wire.' },
+            { speaker: 'Overseer', tone: 'impressed', text: 'Those maps show the maintenance climb up Dead Man’s Mast. Keep them dry!' },
           ],
           deltas: { scrap: 14, rations: -3, battery: -4, trust: 12, threat: 4 },
           newItems: inventory.includes('Mast Schematics') ? [] : ['Mast Schematics'],
-          memoryFacts: ['Found Dead Man’s Mast wiring schematics'],
+          memoryFacts: ['Found Dead Man’s Mast maps in Maintenance Shed'],
           mood: 'calm',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'recovery', text: 'Bolted down loose gear and caught five minutes of quiet.' },
-          { speaker: 'Overseer', tone: 'warm', text: 'Glad you’re still on the line, Runner. Most stragglers go quiet before the rail yard.' },
+          { speaker: 'System', tone: 'recovery', text: 'You tighten your pack straps and take five quiet minutes off your feet.' },
+          { speaker: 'Overseer', tone: 'warm', text: 'I’m glad you’re still with me. Most people never even make it past the rail yard.' },
         ],
         deltas: { scrap: 8, rations: -6, battery: 6, trust: 8, threat: -8 },
         newItems: [],
-        memoryFacts: ['Rested inside Signal Maintenance Shed'],
+        memoryFacts: ['Rested inside Maintenance Shed'],
         mood: 'calm',
       };
     },
@@ -575,29 +570,28 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Pine Firebreak',
     choices: [
-      { id: 'c1', label: 'Question Overseer about why Bunker Zero was abandoned', risk: 'low' },
-      { id: 'c2', label: 'Set a wire decoy along the lower ash slope', risk: 'med' },
-      { id: 'c3', label: 'Force a double-time march up the steep ridge path', risk: 'high' },
+      { id: 'c1', label: 'Ask why she didn’t get on the last helicopter', risk: 'low' },
+      { id: 'c2', label: 'Rig a tin-can noise decoy down the slope', risk: 'med' },
+      { id: 'c3', label: 'Push hard up the steep ridge path', risk: 'high' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c1' || /bunker|abandoned|why|truth/.test(lower)) {
+      if (id === 'c1' || /bunker|abandoned|why|truth|helicopter|chopper/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'confessional', text: '<sigh> ...My evac chopper left three days ago. I stayed behind to keep Band 7B alive... for whoever was still breathing.' },
-            { speaker: 'System', tone: 'signal', text: 'Carrier steady along Pine Firebreak.' },
+            { speaker: 'Overseer', tone: 'confessional', text: '<sigh> The last evac bird left three days ago. I stayed behind to keep this radio watch alive... in case someone like you was still breathing.' },
           ],
           deltas: { scrap: 0, rations: -5, battery: -4, trust: 18, threat: 4 },
           newItems: [],
-          memoryFacts: ['Overseer confessed staying behind after evac to keep Band 7B alive'],
+          memoryFacts: ['Overseer admitted she stayed behind to help survivors'],
           mood: 'tense',
         };
       }
-      if (id === 'c2' || /decoy|wire|slope/.test(lower)) {
+      if (id === 'c2' || /decoy|wire|tin|slope/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'tactical', text: 'Strung tin cans along tripwire below the firebreak.' },
-            { speaker: 'Overseer', tone: 'approving', text: 'Nice decoy. If Stalkers trail your scent, that’ll pull them down the gully.' },
+            { speaker: 'System', tone: 'tactical', text: 'You string empty cans across the lower brush.' },
+            { speaker: 'Overseer', tone: 'approving', text: 'Smart. If anything’s trailing you, that’ll pull them down the gully.' },
           ],
           deltas: { scrap: -6, rations: -4, battery: -3, trust: 6, threat: -14 },
           newItems: [],
@@ -607,12 +601,12 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'status', text: 'Covered steep elevation rapidly; legs burning in thin ash air.' },
-          { speaker: 'Overseer', tone: 'tense', text: 'You’re pushing hard—watch your breathing and don’t run yourself empty.' },
+          { speaker: 'System', tone: 'status', text: 'You climb fast through the thin, smoky air.' },
+          { speaker: 'Overseer', tone: 'tense', text: 'Easy—catch your breath before you wear yourself completely out.' },
         ],
         deltas: { scrap: 8, rations: -10, battery: -4, trust: 4, threat: 4 },
         newItems: [],
-        memoryFacts: ['Forced double-time ascent up Pine Firebreak'],
+        memoryFacts: ['Pushed hard up Pine Firebreak'],
         mood: 'tense',
       };
     },
@@ -621,55 +615,55 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Downed Weather Station',
     choices: [
-      { id: 'c1', label: 'Strip lithium packs from the shattered weather drone', risk: 'med' },
-      { id: 'c2', label: 'Check the frozen supply locker behind the dish', risk: 'low' },
-      { id: 'c3', label: 'Use the station dish to ping orbital evac channels', risk: 'high' },
+      { id: 'c1', label: 'Pull the lithium battery out of the wrecked drone', risk: 'med' },
+      { id: 'c2', label: 'Check the supply locker behind the station', risk: 'low' },
+      { id: 'c3', label: 'Use the weather dish to ping the rescue bird', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasBooster = inventory.includes('Signal Booster');
-      if (id === 'c3' || /dish|ping|orbital|evac/.test(lower)) {
+      if (id === 'c3' || /dish|ping|orbital|evac|rescue/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'signal',
               text: hasBooster
-                ? 'Signal Booster focuses dish pulse; faint orbital handshake logged!'
-                : 'Dish servos grind loudly before echoing a partial ping.',
+                ? 'Your signal booster sharpens the dish pulse and catches a clear response.'
+                : 'The old dish groans loudly before sending out a brief ping.',
             },
             {
               speaker: 'Overseer',
               tone: 'excited',
-              text: 'Wait—Echo-9 acknowledged your telemetry burst! That noise also lit up the ridge, so clear out fast!',
+              text: 'Wait—Echo-9 heard you! The pilot’s circling back, but that noise lit up the valley—move!',
             },
           ],
           deltas: { scrap: 6, rations: -4, battery: -10, trust: 10, threat: 14 },
           newItems: [],
-          memoryFacts: ['Pinged orbital evac channel from Weather Station dish'],
+          memoryFacts: ['Pinged rescue helicopter from Weather Station'],
           mood: 'danger',
         };
       }
-      if (id === 'c1' || /drone|lithium|strip/.test(lower)) {
+      if (id === 'c1' || /drone|lithium|strip|battery/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Extracted intact drone lithium cell and titanium struts.' },
-            { speaker: 'Overseer', tone: 'focused', text: 'That cell will keep your handset alive when the storm hits Act Three.' },
+            { speaker: 'System', tone: 'salvage', text: 'You salvage an intact lithium cell and metal struts from the drone.' },
+            { speaker: 'Overseer', tone: 'focused', text: 'That battery will keep us talking all the way up the ridge.' },
           ],
           deltas: { scrap: 16, rations: -4, battery: 18, trust: 6, threat: 6 },
           newItems: inventory.includes('Lithium Pack') ? [] : ['Lithium Pack'],
-          memoryFacts: ['Salvaged Weather Station drone lithium pack'],
+          memoryFacts: ['Salvaged drone lithium battery at Weather Station'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'salvage', text: 'Locker holds protein bars and sealed water pouches.' },
-          { speaker: 'Overseer', tone: 'calm', text: 'Stock up while it’s quiet. Quarry Overlook is just past the drift.' },
+          { speaker: 'System', tone: 'salvage', text: 'The locker holds protein bars and sealed water pouches.' },
+          { speaker: 'Overseer', tone: 'calm', text: 'Grab every bite you can. The quarry overlook is just ahead.' },
         ],
         deltas: { scrap: 8, rations: 16, battery: -3, trust: 4, threat: 2 },
         newItems: [],
-        memoryFacts: ['Found supply locker behind Weather Station dish'],
+        memoryFacts: ['Found food locker at Weather Station'],
         mood: 'calm',
       };
     },
@@ -678,47 +672,47 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Quarry Overlook',
     choices: [
-      { id: 'c1', label: 'Use Flare Gun or rock-slide diversion into the pit', risk: 'high' },
-      { id: 'c2', label: 'Creep along the shaded quarry catwalk', risk: 'low' },
-      { id: 'c3', label: 'Loot the blast-shack toolbox before crossing', risk: 'med' },
+      { id: 'c1', label: 'Cause a distraction down in the quarry pit', risk: 'high' },
+      { id: 'c2', label: 'Creep quietly along the shaded catwalk', risk: 'low' },
+      { id: 'c3', label: 'Grab tools from the blast shack before crossing', risk: 'med' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasFlare = inventory.includes('Flare Gun');
-      if (id === 'c1' || /flare|diversion|pit/.test(lower)) {
+      if (id === 'c1' || /flare|diversion|distraction|pit/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'tactical',
               text: hasFlare
-                ? 'Crimson magnesium flare blinds the Stalker pack down in the quarry pit.'
-                : 'Loose scree thunders into the pit, pulling silhouettes away from the ridge.',
+                ? 'A bright red flare lights up the pit, scattering the Stalkers below.'
+                : 'Loose rocks thunder down into the pit, pulling movement away from the rim.',
             },
-            { speaker: 'Overseer', tone: 'impressed', text: 'Clean distraction! Move past the rim while their heads are turned!' },
+            { speaker: 'Overseer', tone: 'impressed', text: 'Good! Move past the rim right now while their backs are turned!' },
           ],
           deltas: { scrap: hasFlare ? 0 : -6, rations: -4, battery: -4, trust: 8, threat: hasFlare ? -22 : -12 },
           newItems: [],
-          memoryFacts: ['Cleared Quarry Overlook pack with diversion'],
+          memoryFacts: ['Distracted Stalkers at Quarry Overlook'],
           mood: 'tense',
         };
       }
-      if (id === 'c3' || /toolbox|blast|shack/.test(lower)) {
+      if (id === 'c3' || /toolbox|tool|blast|shack/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Packed heavy wrenches, solder wire, and scrap plates.' },
-            { speaker: 'Overseer', tone: 'steady', text: 'Watch the rim—you’re close to the Bunker Access Tunnel now.' },
+            { speaker: 'System', tone: 'salvage', text: 'You pack heavy wrenches, solder, and scrap plates.' },
+            { speaker: 'Overseer', tone: 'steady', text: 'Keep low—you’re almost at the old bunker tunnel.' },
           ],
           deltas: { scrap: 20, rations: -4, battery: -4, trust: 4, threat: 8 },
           newItems: [],
-          memoryFacts: ['Looted Quarry blast-shack toolbox'],
+          memoryFacts: ['Looted Quarry blast shack'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'stealth', text: 'Crossed catwalk silently beneath overhanging limestone.' },
-          { speaker: 'Overseer', tone: 'quiet', text: 'Good discipline. Almost through the middle valley.' },
+          { speaker: 'System', tone: 'stealth', text: 'You slip across the shaded catwalk without a sound.' },
+          { speaker: 'Overseer', tone: 'quiet', text: 'Clean move. You’re almost through the valley.' },
         ],
         deltas: { scrap: 4, rations: -4, battery: -3, trust: 6, threat: -6 },
         newItems: [],
@@ -731,29 +725,28 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Bunker Access Tunnel',
     choices: [
-      { id: 'c1', label: 'Check the sealed blast door leading toward Bunker Zero', risk: 'med' },
-      { id: 'c2', label: 'Siphon emergency ration tins from the tunnel shelter rack', risk: 'low' },
-      { id: 'c3', label: 'Patch into the tunnel intercom to test Overseer’s distance', risk: 'med' },
+      { id: 'c1', label: 'Inspect the welded blast door toward her bunker', risk: 'med' },
+      { id: 'c2', label: 'Take spare food tins from the tunnel shelf', risk: 'low' },
+      { id: 'c3', label: 'Tap the tunnel wall pipe to check how close she is', risk: 'med' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /intercom|distance|test/.test(lower)) {
+      if (id === 'c3' || /pipe|intercom|close|distance|tap/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'startled', text: 'Wait—that hum came from Sub-Level Two! You’re right above Bunker Zero’s intake shaft. Don’t break the seal—the ash pressure will flood me!' },
-            { speaker: 'System', tone: 'signal', text: 'Located Bunker Zero air-shaft coordinates.' },
+            { speaker: 'Overseer', tone: 'startled', text: 'Wait—I heard that knock right above my ceiling! You’re standing over Bunker Zero. Don’t try to force the hatch—the ash outside will suffocate me.' },
           ],
           deltas: { scrap: 4, rations: -4, battery: -4, trust: 14, threat: 6 },
           newItems: [],
-          memoryFacts: ['Located Bunker Zero intake shaft from Access Tunnel'],
+          memoryFacts: ['Found Bunker Zero air shaft from Access Tunnel'],
           mood: 'tense',
         };
       }
-      if (id === 'c1' || /door|blast|seal/.test(lower)) {
+      if (id === 'c1' || /door|blast|seal|inspect/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'status', text: 'Blast door welded shut from the inside; heavy claw gouges mark the frame.' },
-            { speaker: 'Overseer', tone: 'somber', text: 'I welded it myself when the storm turned. Take the northern ladder toward Ridge Foothills.' },
+            { speaker: 'System', tone: 'status', text: 'The heavy blast door is welded shut from the inside, with deep gouges across the steel.' },
+            { speaker: 'Overseer', tone: 'somber', text: 'I welded it myself when the storm hit. Take the north ladder up toward the foothills.' },
           ],
           deltas: { scrap: 10, rations: -4, battery: -4, trust: 8, threat: 6 },
           newItems: [],
@@ -763,8 +756,8 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'salvage', text: 'Collected sealed ration cans and dry battery tape.' },
-          { speaker: 'Overseer', tone: 'steady', text: 'One last push through the foothills before we climb the mast.' },
+          { speaker: 'System', tone: 'salvage', text: 'You collect sealed ration tins and electrical tape.' },
+          { speaker: 'Overseer', tone: 'steady', text: 'One last stretch through the foothills before the final climb.' },
         ],
         deltas: { scrap: 8, rations: 14, battery: 4, trust: 4, threat: 2 },
         newItems: [],
@@ -777,72 +770,72 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 2,
     location: 'Sector 04 — Ridge Foothills',
     choices: [
-      { id: 'c1', label: 'Make final field crafts & rest before the Act III climb', risk: 'low' },
-      { id: 'c2', label: 'Sweep the crashed supply sled on the ridge trail', risk: 'med' },
-      { id: 'c3', label: 'Sprint up the ash switchbacks ahead of the storm front', risk: 'high' },
+      { id: 'c1', label: 'Rest a minute and check your pack before the climb', risk: 'low' },
+      { id: 'c2', label: 'Search the wrecked supply sled by the trail', risk: 'med' },
+      { id: 'c3', label: 'Push fast up the switchbacks ahead of the wind', risk: 'high' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c3' || /sprint|switchback|storm/.test(lower)) {
+      if (id === 'c3' || /sprint|switchback|storm|wind|push/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'alert', text: 'Gale-force ash winds whip the switchback trail.' },
-            { speaker: 'Overseer', tone: 'urgent', text: 'Hold onto the guide cable! Evac window opens soon—we’re entering the final stretch!' },
+            { speaker: 'System', tone: 'alert', text: 'Ash gusts whip hard across the upper switchbacks.' },
+            { speaker: 'Overseer', tone: 'urgent', text: 'Hold onto the guide rope! The rescue window opens soon—keep climbing!' },
           ],
           deltas: { scrap: 6, rations: -7, battery: -6, trust: 6, threat: 10 },
           newItems: [],
-          memoryFacts: ['Raced the ash storm onto Relay Ridge'],
+          memoryFacts: ['Raced the ash wind up the ridge'],
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /sled|crashed|sweep/.test(lower)) {
+      if (id === 'c2' || /sled|crashed|wrecked|search/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'salvage', text: 'Pulled high-grade scrap, rations, and backup cells from snow-buried sled.' },
-            { speaker: 'Overseer', tone: 'focused', text: 'Assemble whatever tools you’re still missing—you’ll need them on Dead Man’s Mast.' },
+            { speaker: 'System', tone: 'salvage', text: 'You pull scrap, sealed food, and spare batteries from the buried sled.' },
+            { speaker: 'Overseer', tone: 'focused', text: 'Take everything useful—you’ll want it on Dead Man’s Mast.' },
           ],
           deltas: { scrap: 18, rations: 10, battery: 8, trust: 4, threat: 6 },
           newItems: [],
-          memoryFacts: ['Salvaged crashed supply sled at Ridge Foothills'],
+          memoryFacts: ['Salvaged wrecked sled at Ridge Foothills'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'recovery', text: 'Checked seals, tightened pack straps, conserved cell charge.' },
-          { speaker: 'Overseer', tone: 'warm', text: 'Whatever happens at the top, Runner—thanks for staying on frequency.' },
+          { speaker: 'System', tone: 'recovery', text: 'You tighten your straps and catch your breath out of the wind.' },
+          { speaker: 'Overseer', tone: 'warm', text: 'Hey... whatever happens up there, thank you for staying on the line with me.' },
         ],
         deltas: { scrap: 6, rations: -4, battery: 8, trust: 10, threat: -6 },
         newItems: [],
-        memoryFacts: ['Prepared gear calmly before Act III ascent'],
+        memoryFacts: ['Rested calmly before the final climb'],
         mood: 'calm',
       };
     },
   },
 
-  // ================= ACT III: EXTRACTION / CONFRONTATION (Turns 14-18+) =================
+  // ================= ACT III: THE RIDGE & RESCUE (Turns 14-18+) =================
   {
     act: 3,
     location: 'Sector 04 — Switchback Climb',
     choices: [
-      { id: 'c1', label: 'Climb along the sheltered rock chimney', risk: 'low' },
-      { id: 'c2', label: 'Use Crowbar to clear jammed maintenance gate shortcut', risk: 'med' },
-      { id: 'c3', label: 'Keep radio open to coordinate Echo-9 vector while climbing', risk: 'high' },
+      { id: 'c1', label: 'Climb up through the sheltered rock gap', risk: 'low' },
+      { id: 'c2', label: 'Force the jammed maintenance gate shortcut', risk: 'med' },
+      { id: 'c3', label: 'Keep talking so she can guide you past the ledges', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasCrowbar = inventory.includes('Crowbar');
-      if (id === 'c2' || /gate|crowbar|shortcut/.test(lower)) {
+      if (id === 'c2' || /gate|crowbar|shortcut|force/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'status',
               text: hasCrowbar
-                ? 'Crowbar snaps the rusted chain silently; bypassed the exposed switchback.'
-                : 'Forced the gate slowly, scraping metal along rock.',
+                ? 'Your crowbar snaps the rusted chain quietly; you slip through the shortcut.'
+                : 'You force the gate slowly, metal scraping against stone.',
             },
-            { speaker: 'Overseer', tone: 'focused', text: 'You’re right below the mast apron now. Stay sharp!' },
+            { speaker: 'Overseer', tone: 'focused', text: 'You’re right below the tower base now. Stay sharp!' },
           ],
           deltas: { scrap: 6, rations: -4, battery: -4, trust: 6, threat: hasCrowbar ? 2 : 12 },
           newItems: [],
@@ -850,26 +843,25 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
           mood: hasCrowbar ? 'tense' : 'danger',
         };
       }
-      if (id === 'c3' || /coordinate|echo-9|vector/.test(lower)) {
+      if (id === 'c3' || /talk|guide|echo-9|vector|ledge/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'intense', text: 'Echo-9 just cleared the outer storm wall! Keep climbing—don’t let the Stalkers pin you on the ledge!' },
-            { speaker: 'System', tone: 'signal', text: 'Evac bird transponder detected on horizon.' },
+            { speaker: 'Overseer', tone: 'intense', text: 'Echo-9 just cleared the storm wall! Keep climbing—don’t let anything pin you on that ledge!' },
           ],
           deltas: { scrap: 0, rations: -5, battery: -8, trust: 12, threat: 12 },
           newItems: [],
-          memoryFacts: ['Locked Echo-9 approach vector during Switchback Climb'],
+          memoryFacts: ['Stayed in voice contact with Overseer during Switchback Climb'],
           mood: 'danger',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'stealth', text: 'Rock chimney shields you from wind and thermal sweeps.' },
-          { speaker: 'Overseer', tone: 'steady', text: 'Almost at the mast base. Save your strength.' },
+          { speaker: 'System', tone: 'stealth', text: 'The narrow rock gap shields you from the wind.' },
+          { speaker: 'Overseer', tone: 'steady', text: 'Almost at the tower base. Save your breath.' },
         ],
         deltas: { scrap: 4, rations: -5, battery: -3, trust: 6, threat: -4 },
         newItems: [],
-        memoryFacts: ['Ascended sheltered rock chimney cleanly'],
+        memoryFacts: ['Climbed sheltered rock gap cleanly'],
         mood: 'tense',
       };
     },
@@ -878,24 +870,24 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 3,
     location: 'Sector 04 — Dead Man’s Mast Base',
     choices: [
-      { id: 'c1', label: 'Fire Flare Gun or toss scrap decoy down the ravine', risk: 'high' },
-      { id: 'c2', label: 'Crawl up the leeward service ladder under silence', risk: 'low' },
-      { id: 'c3', label: 'Siphon emergency capacitor at the mast base shack', risk: 'med' },
+      { id: 'c1', label: 'Draw the pack away into the ravine below', risk: 'high' },
+      { id: 'c2', label: 'Climb the back service ladder quietly', risk: 'low' },
+      { id: 'c3', label: 'Check the base shed for a spare battery pack', risk: 'med' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasFlare = inventory.includes('Flare Gun');
-      if (id === 'c1' || /flare|decoy|ravine/.test(lower)) {
+      if (id === 'c1' || /flare|decoy|ravine|pack|draw/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'tactical',
               text: hasFlare
-                ? 'Flare bursts crimson over the ravine, scattering the pursuing pack!'
-                : 'Scrap clatters down the shale chute, pulling Stalkers off the ladder.',
+                ? 'Your flare bursts crimson over the ravine, scattering the pack below.'
+                : 'Heavy scrap clatters down the shale slope, pulling them away from the ladder.',
             },
-            { speaker: 'Overseer', tone: 'excited', text: 'Saw that bloom from my bunker sensors! Climb now!' },
+            { speaker: 'Overseer', tone: 'excited', text: 'I saw that flash from down here—climb now!' },
           ],
           deltas: { scrap: hasFlare ? 0 : -8, rations: -4, battery: -4, trust: 10, threat: hasFlare ? -24 : -14 },
           newItems: [],
@@ -903,26 +895,26 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
           mood: 'tense',
         };
       }
-      if (id === 'c3' || /capacitor|shack|siphon/.test(lower)) {
+      if (id === 'c3' || /battery|shack|shed|spare/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'power', text: 'Pulled emergency capacitor charge into transceiver pack.' },
-            { speaker: 'Overseer', tone: 'relieved', text: 'Strong signal! Get onto the catwalk before the pack circles back.' },
+            { speaker: 'System', tone: 'power', text: 'You grab an emergency battery pack from the base shed.' },
+            { speaker: 'Overseer', tone: 'relieved', text: 'Good—get onto the upper catwalk before they circle back.' },
           ],
           deltas: { scrap: 6, rations: -4, battery: 16, trust: 4, threat: 8 },
           newItems: [],
-          memoryFacts: ['Drained mast base capacitor for final climb'],
+          memoryFacts: ['Grabbed emergency battery at tower base'],
           mood: 'tense',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'stealth', text: 'Iced steel rungs groan softly; reached the mid-tower catwalk.' },
-          { speaker: 'Overseer', tone: 'whisper', text: 'You’re above the treeline now. One more deck to the beacon.' },
+          { speaker: 'System', tone: 'stealth', text: 'Cold steel rungs groan softly as you reach the mid-tower catwalk.' },
+          { speaker: 'Overseer', tone: 'whisper', text: 'You’re above the trees now. Just one more deck to the top.' },
         ],
         deltas: { scrap: 4, rations: -4, battery: -4, trust: 6, threat: 2 },
         newItems: [],
-        memoryFacts: ['Climbed leeward mast ladder silently'],
+        memoryFacts: ['Climbed back tower ladder silently'],
         mood: 'tense',
       };
     },
@@ -931,47 +923,46 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 3,
     location: 'Sector 04 — Mast Service Catwalk',
     choices: [
-      { id: 'c1', label: 'Splice your handset into the mast uplink repeater', risk: 'med' },
+      { id: 'c1', label: 'Fire up the roof emergency beacon', risk: 'med' },
       { id: 'c2', label: 'Barricade the stairwell hatch behind you', risk: 'low' },
-      { id: 'c3', label: 'Demand Overseer give Bunker Zero’s exact extraction grid', risk: 'med' },
+      { id: 'c3', label: 'Ask for her exact bunker location so you can send help', risk: 'med' },
     ],
     resolve: (text, id, inventory) => {
       const lower = text.toLowerCase();
       const hasBooster = inventory.includes('Signal Booster');
-      if (id === 'c3' || /grid|bunker|demand|exact/.test(lower)) {
+      if (id === 'c3' || /grid|bunker|location|exact|help|save/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'shaken', text: 'Don’t waste chopper fuel coming back for a welded tomb—wait... alright, Sub-Level Two, Grid 04-Kilo. Just get yourself on that bird first.' },
-            { speaker: 'System', tone: 'signal', text: 'Logged Bunker Zero grid coordinates 04-Kilo.' },
+            { speaker: 'Overseer', tone: 'shaken', text: 'Don’t waste chopper fuel on a welded tomb—wait... alright, Sub-Level Two, Grid 04-Kilo. Just get yourself on that bird first.' },
           ],
           deltas: { scrap: 0, rations: -4, battery: -5, trust: 14, threat: 6 },
           newItems: [],
-          memoryFacts: ['Received Bunker Zero grid 04-Kilo from Overseer'],
+          memoryFacts: ['Overseer gave Bunker Zero location Grid 04-Kilo'],
           mood: 'tense',
         };
       }
-      if (id === 'c1' || /splice|uplink|repeater/.test(lower)) {
+      if (id === 'c1' || /beacon|roof|fire|light|uplink/.test(lower)) {
         return {
           beats: [
             {
               speaker: 'System',
               tone: 'signal',
               text: hasBooster
-                ? 'Signal Booster + mast repeater locked! Extraction strobe pulsing across the clouds.'
-                : 'Manual splice sparks in the freezing wind; transponder pulsing.',
+                ? 'With your booster wired in, the roof beacon cuts straight through the ash cloud.'
+                : 'The roof beacon sputters to life, sweeping amber light across the storm.',
             },
-            { speaker: 'Overseer', tone: 'urgent', text: 'Echo-9 has your strobe! Hold that catwalk!' },
+            { speaker: 'Overseer', tone: 'urgent', text: 'Echo-9 sees your light! Hold that catwalk—they’re coming in!' },
           ],
           deltas: { scrap: 0, rations: -4, battery: hasBooster ? -5 : -12, trust: 12, threat: 14 },
           newItems: [],
-          memoryFacts: ['Armed Dead Man’s Mast extraction transponder'],
+          memoryFacts: ['Lit the Dead Man’s Mast rescue beacon'],
           mood: 'danger',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'tactical', text: 'Wedged steel pin through the catwalk hatch.' },
-          { speaker: 'Overseer', tone: 'steady', text: 'Good. That buys you precious seconds on the upper deck.' },
+          { speaker: 'System', tone: 'tactical', text: 'You jam a steel pin through the stairwell hatch.' },
+          { speaker: 'Overseer', tone: 'steady', text: 'Good. That buys you time on the upper deck.' },
         ],
         deltas: { scrap: -4, rations: -4, battery: -3, trust: 6, threat: -10 },
         newItems: [],
@@ -982,46 +973,45 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
   },
   {
     act: 3,
-    location: 'Sector 04 — Orbital Transponder Deck',
+    location: 'Sector 04 — Upper Tower Deck',
     choices: [
-      { id: 'c1', label: 'Hold frequency open and guide Echo-9 through the ash cloud', risk: 'med' },
-      { id: 'c2', label: 'Broadcast Overseer’s Grid 04-Kilo to the evac pilot', risk: 'high' },
-      { id: 'c3', label: 'Conserve final handset power and wait for rotor wash', risk: 'low' },
+      { id: 'c1', label: 'Talk the pilot down through the ash cloud', risk: 'med' },
+      { id: 'c2', label: 'Tell the pilot to come back for Overseer at Grid 04-Kilo', risk: 'high' },
+      { id: 'c3', label: 'Wait by the landing pad edge for the rescue rope', risk: 'low' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c2' || /04-kilo|broadcast|pilot|bunker/.test(lower)) {
+      if (id === 'c2' || /04-kilo|overseer|pilot|bunker|back/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'emotional', text: 'You stubborn fool... Pilot just confirmed a second pass over Grid 04-Kilo after they hoist you!' },
-            { speaker: 'System', tone: 'signal', text: 'Dual extraction flight plan acknowledged by Echo-9.' },
+            { speaker: 'Overseer', tone: 'emotional', text: 'You stubborn fool... Pilot just promised a second pass over Grid 04-Kilo right after they pull you up!' },
           ],
           deltas: { scrap: 0, rations: -3, battery: -8, trust: 20, threat: 10 },
           newItems: [],
-          memoryFacts: ['Transmitted Overseer’s Grid 04-Kilo to Echo-9'],
+          memoryFacts: ['Convinced the pilot to rescue Overseer at Grid 04-Kilo'],
           mood: 'danger',
         };
       }
-      if (id === 'c1' || /guide|hold|frequency/.test(lower)) {
+      if (id === 'c1' || /guide|talk|pilot|cloud/.test(lower)) {
         return {
           beats: [
-            { speaker: 'System', tone: 'signal', text: 'Twin turbines roar directly above the ash ceiling.' },
-            { speaker: 'Overseer', tone: 'intense', text: 'Keep talking to me, Runner—one final step onto the landing pad!' },
+            { speaker: 'System', tone: 'signal', text: 'Twin rotors thunder directly above the ash ceiling.' },
+            { speaker: 'Overseer', tone: 'intense', text: 'Keep talking to me—one more step out onto the landing pad!' },
           ],
           deltas: { scrap: 0, rations: -3, battery: -6, trust: 10, threat: 6 },
           newItems: [],
-          memoryFacts: ['Talked Echo-9 through the ash cloud'],
+          memoryFacts: ['Guided Echo-9 through the ash cloud'],
           mood: 'danger',
         };
       }
       return {
         beats: [
-          { speaker: 'System', tone: 'power', text: 'Dialed transceiver squelch down to preserve final carrier reserve.' },
-          { speaker: 'Overseer', tone: 'quiet', text: 'I’m still here on 7B. Step onto the helipad when the light breaks through.' },
+          { speaker: 'System', tone: 'power', text: 'You hold your position at the pad edge as rotor wash clears the smoke.' },
+          { speaker: 'Overseer', tone: 'quiet', text: 'I’m still right here with you. Step onto the pad when the light breaks through.' },
         ],
         deltas: { scrap: 0, rations: -3, battery: 2, trust: 6, threat: 2 },
         newItems: [],
-        memoryFacts: ['Conserved carrier battery on Transponder Deck'],
+        memoryFacts: ['Waited steadily on Upper Tower Deck'],
         mood: 'tense',
       };
     },
@@ -1030,9 +1020,9 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     act: 3,
     location: 'Sector 04 — Evac Landing Echo-9',
     choices: [
-      { id: 'c1', label: 'Hook onto the Echo-9 rescue winch and pull Overseer’s relay log', risk: 'med' },
-      { id: 'c2', label: 'Fire final signal and climb aboard Evac Bird Echo-9', risk: 'high' },
-      { id: 'c3', label: 'Hold the pad perimeter until the crew chief clears boarding', risk: 'low' },
+      { id: 'c1', label: 'Grab the rescue harness and make sure they swing back for her', risk: 'med' },
+      { id: 'c2', label: 'Signal the crew and climb aboard Echo-9', risk: 'high' },
+      { id: 'c3', label: 'Hold the pad edge until the crew chief pulls you in', risk: 'low' },
     ],
     resolve: (text, _id, inventory, stats) => {
       const hasTools =
@@ -1044,30 +1034,30 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
       if (rescued) {
         return {
           beats: [
-            { speaker: 'System', tone: 'extraction', text: 'Searchlight slices through the ash wall. Echo-9 winch harness locks onto your rig.' },
+            { speaker: 'System', tone: 'extraction', text: 'A searchlight cuts through the ash and the rescue harness locks onto your rig.' },
             {
               speaker: 'Overseer',
               tone: 'relieved',
-              text: /log|relay|04-kilo|overseer/.test(lower)
-                ? 'Visual confirmed—you’re airborne, Runner. Rotor wash is rattling my hatch next. See you outside the ash.'
-                : 'You made it above the cloud line, Runner. Band 7B signing off—stay alive out there.',
+              text: /her|04-kilo|overseer|back|bunker/.test(lower)
+                ? 'I see you lifting off—I can hear their rotors rattling my hatch next. See you above the ash.'
+                : 'You made it above the clouds. Stay safe out there... I’m glad we found each other.',
             },
           ],
           deltas: { scrap: 0, rations: 0, battery: -5, trust: 10, threat: -30 },
           newItems: [],
-          memoryFacts: ['Extracted from Sector 04 aboard Evac Bird Echo-9'],
+          memoryFacts: ['Made it out of Sector 04 aboard Echo-9'],
           mood: 'ending',
         };
       }
 
       return {
         beats: [
-          { speaker: 'System', tone: 'critical', text: 'Carrier wave collapses into white noise as Echo-9 banks away through blinding ash.' },
-          { speaker: 'Overseer', tone: 'fading', text: 'Runner? Runner, come in—I’m losing your telemetry! Keep moving, don’t stop—*kssshhhhh*' },
+          { speaker: 'System', tone: 'critical', text: 'Static swallows the radio as the helicopter banks away into blinding ash.' },
+          { speaker: 'Overseer', tone: 'fading', text: 'Hey? Hey, answer me—I can’t hear you anymore! Don’t stop moving, please—' },
         ],
         deltas: { scrap: 0, rations: 0, battery: -stats.battery, trust: -5, threat: 15 },
         newItems: [],
-        memoryFacts: ['Lost signal on Evac Landing Echo-9'],
+        memoryFacts: ['Lost radio contact on Evac Landing Echo-9'],
         mood: 'ending',
       };
     },
@@ -1095,8 +1085,8 @@ export function runOfflineTurn(req: TurnRequest): TurnResponse {
           radio_beats: [
             {
               speaker: 'Overseer',
-              tone: 'static-deflection',
-              text: '*kssshh* ...Save your breath and battery, Runner. Whatever nonsense that was, it won’t keep the Stalkers off your trail. Stay on Sector 04 ops.',
+              tone: 'deflection',
+              text: 'Stay with me—this isn’t the time for jokes. Tell me what’s around you right now.',
             },
           ],
           state_deltas: ZERO_DELTAS,
@@ -1120,14 +1110,9 @@ export function runOfflineTurn(req: TurnRequest): TurnResponse {
           location: state.location,
           radio_beats: [
             {
-              speaker: 'System',
-              tone: 'warning',
-              text: 'Action blocked: missing required crafted tool or insufficient pack reserves.',
-            },
-            {
               speaker: 'Overseer',
               tone: 'stern',
-              text: 'Check your Field Pack before calling that play—you don’t have the gear or juice for it right now.',
+              text: 'Hold on—check your bag first. You don’t have the gear or battery to pull that off right now.',
             },
           ],
           state_deltas: ZERO_DELTAS,
@@ -1201,14 +1186,14 @@ export function runOfflineTurn(req: TurnRequest): TurnResponse {
     endingType = 'LOST_SIGNAL';
     const cause =
       nextStats.battery <= 0
-        ? 'Handset power cell flatlined.'
+        ? 'Your radio battery went completely dead.'
         : nextStats.threat >= 100
-          ? 'Stalker pack closed perimeter.'
-          : 'Exhaustion and starvation overwhelmed Runner.';
+          ? 'The Stalkers closed in on your position.'
+          : 'Exhaustion and hunger got the best of you.';
     finalBeats = [
       ...finalBeats,
-      { speaker: 'System', tone: 'critical', text: `SIGNAL TERMINATED: ${cause}` },
-      { speaker: 'Overseer', tone: 'static', text: 'No—don’t go dark on me now! Runner?! ...*dead carrier*' },
+      { speaker: 'System', tone: 'critical', text: cause },
+      { speaker: 'Overseer', tone: 'static', text: 'No—don’t go quiet on me now! Hey?! Answer me!' },
     ];
   }
 

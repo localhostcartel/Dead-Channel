@@ -3,6 +3,10 @@ import type { CompactGameState, TurnEnvelope } from '../../shared/types.ts';
 
 export type MicPermissionState = 'prompt' | 'granted' | 'denied' | 'unsupported';
 
+export interface StartPttOptions {
+  autoListen?: boolean;
+}
+
 interface UsePushToTalkOptions {
   disabled?: boolean;
   getSessionId: () => string;
@@ -15,17 +19,25 @@ interface UsePushToTalkOptions {
 export interface UsePushToTalkResult {
   recording: boolean;
   processing: boolean;
+  autoListening: boolean;
+  speechDetected: boolean;
+  micLevel: number;
   permissionState: MicPermissionState;
   statusHint: string | null;
   liveTranscript: string;
   secondsLeft: number;
   elapsedSeconds: number;
-  startPtt: () => void;
+  startPtt: (options?: StartPttOptions) => void;
   stopPtt: () => void;
-  togglePtt: () => void;
+  cancelPtt: () => void;
+  togglePtt: (options?: StartPttOptions) => void;
 }
 
-const MAX_RECORDING_SECONDS = 8;
+const MAX_RECORDING_SECONDS = 10;
+const SILENCE_AUTO_SEND_MS = 1600;
+const SPEECH_RMS_ONSET = 0.02;
+const SPEECH_RMS_SILENCE = 0.014;
+const REQUIRED_SPEECH_FRAMES = 2;
 
 interface SpeechRecognitionLike {
   continuous: boolean;
@@ -88,6 +100,9 @@ export function usePushToTalk({
 }: UsePushToTalkOptions): UsePushToTalkResult {
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [autoListening, setAutoListening] = useState(false);
+  const [speechDetected, setSpeechDetected] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [permissionState, setPermissionState] = useState<MicPermissionState>(() => {
     if (
       typeof window === 'undefined' ||
@@ -111,7 +126,12 @@ export function usePushToTalk({
   const transcriptRef = useRef('');
   const maxTimerRef = useRef<number | null>(null);
   const countdownRef = useRef<number | null>(null);
+  const rmsPollRef = useRef<number | null>(null);
+  const vadCtxRef = useRef<AudioContext | null>(null);
   const activeHoldRef = useRef(false);
+  const autoListenRef = useRef(false);
+  const speechDetectedRef = useRef(false);
+  const discardOnStopRef = useRef(false);
 
   const callbacksRef = useRef({
     getSessionId,
@@ -137,6 +157,14 @@ export function usePushToTalk({
       window.clearInterval(countdownRef.current);
       countdownRef.current = null;
     }
+    if (rmsPollRef.current !== null) {
+      window.clearInterval(rmsPollRef.current);
+      rmsPollRef.current = null;
+    }
+    if (vadCtxRef.current) {
+      void vadCtxRef.current.close().catch(() => {});
+      vadCtxRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -147,6 +175,9 @@ export function usePushToTalk({
       // Ignore
     }
     recognitionRef.current = null;
+    setAutoListening(false);
+    setSpeechDetected(false);
+    setMicLevel(0);
   }, []);
 
   useEffect(() => {
@@ -231,7 +262,7 @@ export function usePushToTalk({
               const envelope = (await resp.json()) as TurnEnvelope;
               handleAudioSuccess(
                 envelope,
-                capturedSpeech ? `"${capturedSpeech}"` : '[VOICE PTT TRANSMISSION]'
+                capturedSpeech ? `"${capturedSpeech}"` : 'Voice message'
               );
               setStatusHint(null);
               return;
@@ -247,12 +278,10 @@ export function usePushToTalk({
         }
 
         if (text) {
-          setStatusHint('Voice transcribed locally via SpeechRecognition');
+          setStatusHint(null);
           handleTextFallback(text);
         } else {
-          setStatusHint(
-            'Audio link offline & no speech captured. Type or retry handset.'
-          );
+          setStatusHint('Did not catch that — tap Talk or type a reply.');
         }
       } finally {
         setProcessing(false);
@@ -279,132 +308,237 @@ export function usePushToTalk({
     }
   }, [cleanupTimersAndStream]);
 
-  const startPtt = useCallback(() => {
-    if (
-      disabled ||
-      recording ||
-      processing ||
-      activeHoldRef.current ||
-      permissionState === 'unsupported' ||
-      permissionState === 'denied'
-    ) {
-      return;
-    }
-
-    activeHoldRef.current = true;
-    setStatusHint(null);
-    setLiveTranscript('');
-    transcriptRef.current = '';
-    setSecondsLeft(MAX_RECORDING_SECONDS);
-    setElapsedSeconds(0);
-
-    void (async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (!activeHoldRef.current) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        setPermissionState('granted');
-        streamRef.current = stream;
-        chunksRef.current = [];
-
-        const preferredMime = pickSupportedMimeType();
-        const recorder = preferredMime
-          ? new MediaRecorder(stream, { mimeType: preferredMime })
-          : new MediaRecorder(stream);
-        mediaRecorderRef.current = recorder;
-
-        recorder.ondataavailable = (event) => {
-          if (event.data && event.data.size > 0) {
-            chunksRef.current.push(event.data);
-          }
-        };
-
-        recorder.onstop = () => {
-          const mime = recorder.mimeType || preferredMime || 'audio/webm';
-          const blob = new Blob(chunksRef.current, { type: mime });
-          const capturedSpeech = transcriptRef.current;
-          cleanupTimersAndStream();
-          void submitCapturedAudio(blob, mime, capturedSpeech);
-        };
-
-        // Parallel SpeechRecognition so fallback has instant transcript if /api/turn-audio returns 503
-        const SpeechRec = getSpeechRecognitionCtor();
-        if (SpeechRec) {
-          try {
-            const rec = new SpeechRec();
-            rec.continuous = true;
-            rec.interimResults = true;
-            rec.lang = 'en-US';
-            rec.onresult = (evt) => {
-              const parts: string[] = [];
-              for (let i = 0; i < evt.results.length; i++) {
-                parts.push(evt.results[i][0]?.transcript ?? '');
-              }
-              const joined = parts.join(' ').trim();
-              transcriptRef.current = joined;
-              setLiveTranscript(joined);
-            };
-            rec.onerror = () => {};
-            rec.start();
-            recognitionRef.current = rec;
-          } catch {
-            // Ignore if browser restricts concurrent recognition
-          }
-        }
-
-        recorder.start(250);
-        setRecording(true);
-
-        const startedAt = Date.now();
-        countdownRef.current = window.setInterval(() => {
-          const elapsed = Math.min(
-            MAX_RECORDING_SECONDS,
-            Math.floor((Date.now() - startedAt) / 1000)
-          );
-          setElapsedSeconds(elapsed);
-          setSecondsLeft(Math.max(0, MAX_RECORDING_SECONDS - elapsed));
-        }, 250);
-
-        maxTimerRef.current = window.setTimeout(() => {
-          stopPtt();
-        }, MAX_RECORDING_SECONDS * 1000);
-      } catch (err) {
-        activeHoldRef.current = false;
-        cleanupTimersAndStream();
-        const name = err instanceof DOMException ? err.name : '';
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-          setPermissionState('denied');
-          setStatusHint('Microphone permission denied. Text & choice buttons remain active.');
-        } else {
-          setPermissionState('unsupported');
-          setStatusHint('Microphone unavailable. Use text input or numbered choices.');
-        }
-      }
-    })();
-  }, [
-    disabled,
-    recording,
-    processing,
-    permissionState,
-    cleanupTimersAndStream,
-    submitCapturedAudio,
-    stopPtt,
-  ]);
-
-  const togglePtt = useCallback(() => {
-    if (activeHoldRef.current || recording) {
+  const cancelPtt = useCallback(() => {
+    discardOnStopRef.current = true;
+    if (activeHoldRef.current) {
       stopPtt();
     } else {
-      startPtt();
+      cleanupTimersAndStream();
     }
-  }, [recording, startPtt, stopPtt]);
+    setStatusHint(null);
+    setLiveTranscript('');
+  }, [cleanupTimersAndStream, stopPtt]);
+
+  const setupSilenceMonitor = useCallback(
+    (stream: MediaStream) => {
+      if (typeof window === 'undefined') return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        const ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        vadCtxRef.current = ctx;
+
+        const samples = new Float32Array(analyser.fftSize);
+        let speechFrames = 0;
+        let silenceStartedAt: number | null = null;
+
+        rmsPollRef.current = window.setInterval(() => {
+          if (!activeHoldRef.current) return;
+          analyser.getFloatTimeDomainData(samples);
+
+          let sumSq = 0;
+          for (let i = 0; i < samples.length; i++) {
+            sumSq += samples[i] * samples[i];
+          }
+          const rms = Math.sqrt(sumSq / samples.length);
+          setMicLevel(Math.min(1, rms * 10));
+
+          if (rms >= SPEECH_RMS_ONSET) {
+            speechFrames += 1;
+            silenceStartedAt = null;
+            if (!speechDetectedRef.current && speechFrames >= REQUIRED_SPEECH_FRAMES) {
+              speechDetectedRef.current = true;
+              setSpeechDetected(true);
+            }
+          } else if (speechDetectedRef.current && rms < SPEECH_RMS_SILENCE) {
+            if (silenceStartedAt === null) {
+              silenceStartedAt = Date.now();
+            } else if (
+              autoListenRef.current &&
+              Date.now() - silenceStartedAt >= SILENCE_AUTO_SEND_MS
+            ) {
+              stopPtt();
+            }
+          } else if (!speechDetectedRef.current) {
+            speechFrames = Math.max(0, speechFrames - 1);
+          }
+        }, 80);
+      } catch {
+        // Fallback cleanly to manual stop or max timer if AudioContext is unavailable
+      }
+    },
+    [stopPtt]
+  );
+
+  const startPtt = useCallback(
+    (options?: StartPttOptions) => {
+      if (
+        disabled ||
+        recording ||
+        processing ||
+        activeHoldRef.current ||
+        permissionState === 'unsupported' ||
+        permissionState === 'denied'
+      ) {
+        return;
+      }
+
+      const isAuto = Boolean(options?.autoListen);
+      autoListenRef.current = isAuto;
+      speechDetectedRef.current = false;
+      discardOnStopRef.current = false;
+      activeHoldRef.current = true;
+      setAutoListening(isAuto);
+      setSpeechDetected(false);
+      setStatusHint(null);
+      setLiveTranscript('');
+      transcriptRef.current = '';
+      setSecondsLeft(MAX_RECORDING_SECONDS);
+      setElapsedSeconds(0);
+
+      void (async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (!activeHoldRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+
+          setPermissionState('granted');
+          streamRef.current = stream;
+          chunksRef.current = [];
+
+          const preferredMime = pickSupportedMimeType();
+          const recorder = preferredMime
+            ? new MediaRecorder(stream, { mimeType: preferredMime })
+            : new MediaRecorder(stream);
+          mediaRecorderRef.current = recorder;
+
+          recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+              chunksRef.current.push(event.data);
+            }
+          };
+
+          recorder.onstop = () => {
+            const shouldDiscard = discardOnStopRef.current;
+            discardOnStopRef.current = false;
+            const mime = recorder.mimeType || preferredMime || 'audio/webm';
+            const blob = new Blob(chunksRef.current, { type: mime });
+            const capturedSpeech = transcriptRef.current;
+            cleanupTimersAndStream();
+            if (shouldDiscard) {
+              return;
+            }
+            void submitCapturedAudio(blob, mime, capturedSpeech);
+          };
+
+          const SpeechRec = getSpeechRecognitionCtor();
+          if (SpeechRec) {
+            try {
+              const rec = new SpeechRec();
+              rec.continuous = true;
+              rec.interimResults = true;
+              rec.lang = 'en-US';
+              rec.onresult = (evt) => {
+                const parts: string[] = [];
+                for (let i = 0; i < evt.results.length; i++) {
+                  parts.push(evt.results[i][0]?.transcript ?? '');
+                }
+                const joined = parts.join(' ').trim();
+                transcriptRef.current = joined;
+                setLiveTranscript(joined);
+                if (joined.length > 0 && !speechDetectedRef.current) {
+                  speechDetectedRef.current = true;
+                  setSpeechDetected(true);
+                }
+              };
+              rec.onerror = () => {};
+              rec.start();
+              recognitionRef.current = rec;
+            } catch {
+              // Ignore if browser restricts concurrent recognition
+            }
+          }
+
+          setupSilenceMonitor(stream);
+          recorder.start(250);
+          setRecording(true);
+
+          const startedAt = Date.now();
+          countdownRef.current = window.setInterval(() => {
+            const elapsed = Math.min(
+              MAX_RECORDING_SECONDS,
+              Math.floor((Date.now() - startedAt) / 1000)
+            );
+            setElapsedSeconds(elapsed);
+            setSecondsLeft(Math.max(0, MAX_RECORDING_SECONDS - elapsed));
+          }, 250);
+
+          maxTimerRef.current = window.setTimeout(() => {
+            if (
+              autoListenRef.current &&
+              !speechDetectedRef.current &&
+              !transcriptRef.current.trim()
+            ) {
+              discardOnStopRef.current = true;
+              stopPtt();
+              setStatusHint('No speech heard — tap Talk when ready.');
+            } else {
+              stopPtt();
+            }
+          }, MAX_RECORDING_SECONDS * 1000);
+        } catch (err) {
+          activeHoldRef.current = false;
+          cleanupTimersAndStream();
+          const name = err instanceof DOMException ? err.name : '';
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            setPermissionState('denied');
+            setStatusHint('Microphone permission denied — use text input or replies below.');
+          } else {
+            setPermissionState('unsupported');
+            setStatusHint('Microphone unavailable — use text input or replies below.');
+          }
+        }
+      })();
+    },
+    [
+      disabled,
+      recording,
+      processing,
+      permissionState,
+      cleanupTimersAndStream,
+      setupSilenceMonitor,
+      submitCapturedAudio,
+      stopPtt,
+    ]
+  );
+
+  const togglePtt = useCallback(
+    (options?: StartPttOptions) => {
+      if (activeHoldRef.current || recording) {
+        stopPtt();
+      } else {
+        startPtt(options);
+      }
+    },
+    [recording, startPtt, stopPtt]
+  );
 
   return {
     recording,
     processing,
+    autoListening,
+    speechDetected,
+    micLevel,
     permissionState,
     statusHint,
     liveTranscript,
@@ -412,6 +546,7 @@ export function usePushToTalk({
     elapsedSeconds,
     startPtt,
     stopPtt,
+    cancelPtt,
     togglePtt,
   };
 }

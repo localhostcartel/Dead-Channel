@@ -9,15 +9,10 @@ import {
 } from 'react';
 import {
   CheckCircle2,
-  Gamepad2,
-  History,
   Mic,
   MicOff,
-  Radio,
-  RotateCcw,
   Send,
   SkipForward,
-  Volume2,
   VolumeX,
   WifiOff,
 } from 'lucide-react';
@@ -28,7 +23,6 @@ import {
   clampStats,
 } from '../shared/schema.ts';
 import type {
-  ChoiceOption,
   CompactGameState,
   CraftableDefinition,
   GameSession,
@@ -59,13 +53,7 @@ import { resolveTurn } from './engine/turnOrchestrator.ts';
 import { useGamepad } from './hooks/useGamepad.ts';
 import { usePushToTalk } from './hooks/usePushToTalk.ts';
 
-type PttMode = 'tap' | 'hold';
-
-const RISK_BADGE: Record<ChoiceOption['risk'], string> = {
-  low: 'border-[#4c593a] bg-[#20241b] text-[#b7c89c]',
-  med: 'border-[#78501c] bg-[#292014] text-[#e5a957]',
-  high: 'border-[#753222] bg-[#2b1915] text-[#e08975]',
-};
+type PttMode = 'tap' | 'hold' | 'auto';
 
 function formatTxTimer(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -133,6 +121,7 @@ function PlayerConsole() {
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const wasSpeakingRef = useRef(false);
 
   useEffect(() => {
     if (createdFreshRef.current) {
@@ -316,17 +305,56 @@ function PlayerConsole() {
     radioAudioEngine.setTuningHum(ptt.processing);
   }, [ptt.processing]);
 
+  // Hands-Free Auto-Listen: open mic after Overseer finishes speaking
+  useEffect(() => {
+    const isSpeaking = Boolean(activeBeat);
+    const justFinishedSpeaking = wasSpeakingRef.current && !isSpeaking;
+    wasSpeakingRef.current = isSpeaking;
+
+    if (
+      !justFinishedSpeaking ||
+      pttMode !== 'auto' ||
+      bootLocked ||
+      muted ||
+      transmitting ||
+      ptt.recording ||
+      ptt.processing ||
+      session.game_over ||
+      ptt.permissionState === 'denied' ||
+      ptt.permissionState === 'unsupported'
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      ptt.startPtt({ autoListen: true });
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeBeat,
+    pttMode,
+    bootLocked,
+    muted,
+    transmitting,
+    ptt,
+    session.game_over,
+  ]);
+
   const handleSelectChoice = useCallback(
     (index: number) => {
       const choice = session.choices[index];
       if (!choice) return;
+      if (ptt.recording) {
+        ptt.cancelPtt();
+      }
       void dispatchAction({
         type: 'choice',
         id: choice.id,
         text: choice.label,
       });
     },
-    [session.choices, dispatchAction]
+    [session.choices, dispatchAction, ptt]
   );
 
   const handleSkipVoice = useCallback(() => {
@@ -339,13 +367,13 @@ function PlayerConsole() {
     onSelectChoice: handleSelectChoice,
     onToggleJsonDrawer: () => {},
     onSkipVoice: handleSkipVoice,
-    onPttStart: ptt.startPtt,
+    onPttStart: () => ptt.startPtt({ autoListen: pttMode === 'auto' }),
     onPttEnd: ptt.stopPtt,
   });
 
   triggerRumbleRef.current = gamepad.triggerRumble;
 
-  // Keyboard shortcuts: 1/2/3 choices, / focus input, Space skip voice, V hold PTT
+  // Keyboard shortcuts: 1/2/3 suggested replies, / focus input, Space skip voice, V hold PTT
   useEffect(() => {
     if (bootLocked) return;
 
@@ -376,7 +404,7 @@ function PlayerConsole() {
       if ((e.key === 'v' || e.key === 'V') && !e.repeat) {
         e.preventDefault();
         radioAudioEngine.unlockAndStartAmbient(session.scene_mood);
-        ptt.startPtt();
+        ptt.startPtt({ autoListen: false });
         return;
       }
 
@@ -404,6 +432,9 @@ function PlayerConsole() {
   const handleCustomSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!customInput.trim() || transmitting || session.game_over) return;
+    if (ptt.recording) {
+      ptt.cancelPtt();
+    }
     const text = customInput.trim();
     setCustomInput('');
     void dispatchAction({ type: 'custom', text });
@@ -431,12 +462,12 @@ function PlayerConsole() {
         turn: prev.turn,
         act: prev.act,
         location: prev.location,
-        playerAction: `ASSEMBLED ${tool.name.toUpperCase()}`,
+        playerAction: `Put together ${tool.name}`,
         beats: [
           {
             speaker: 'System' as const,
             tone: 'workbench',
-            text: `${tool.name} assembled and stowed in Field Pack.`,
+            text: `You put together a ${tool.name} and pack it away.`,
           },
         ],
         actionStatus: 'VALID' as const,
@@ -455,7 +486,7 @@ function PlayerConsole() {
         stats: nextStats,
         inventory: [...prev.inventory, tool.id],
         memory_facts: Array.from(
-          new Set([...prev.memory_facts, `Assembled ${tool.name} in Field Pack`])
+          new Set([...prev.memory_facts, `Put together ${tool.name}`])
         ).slice(-14),
         transcript: [...prev.transcript, entry],
       };
@@ -480,12 +511,24 @@ function PlayerConsole() {
     const nextMuted = !muted;
     setMuted(nextMuted);
     radioAudioEngine.setMuted(nextMuted);
-    if (!nextMuted) {
+    if (nextMuted && ptt.recording) {
+      ptt.cancelPtt();
+    } else if (!nextMuted) {
       radioAudioEngine.unlockAndStartAmbient(session.scene_mood);
     }
   };
 
+  const handleSelectPttMode = (mode: PttMode) => {
+    setPttMode(mode);
+    if (mode !== 'auto' && ptt.recording && ptt.autoListening) {
+      ptt.cancelPtt();
+    }
+  };
+
   const handleNewRun = () => {
+    if (ptt.recording) {
+      ptt.cancelPtt();
+    }
     radioAudioEngine.clearQueueAndStop();
     const fresh = archiveAndStartNewSession(session.sessionId);
     setSession(fresh);
@@ -496,6 +539,9 @@ function PlayerConsole() {
   };
 
   const handleResumePrevious = () => {
+    if (ptt.recording) {
+      ptt.cancelPtt();
+    }
     radioAudioEngine.clearQueueAndStop();
     const restored = resumePreviousSession(session.sessionId);
     if (!restored) return;
@@ -520,10 +566,13 @@ function PlayerConsole() {
     }
 
     radioAudioEngine.unlockAndStartAmbient(session.scene_mood);
-    if (pttMode === 'tap') {
-      ptt.togglePtt();
+    if (activeBeat) {
+      radioAudioEngine.skipCurrent();
+    }
+    if (pttMode === 'hold') {
+      ptt.startPtt({ autoListen: false });
     } else {
-      ptt.startPtt();
+      ptt.togglePtt({ autoListen: pttMode === 'auto' });
     }
   };
 
@@ -557,320 +606,268 @@ function PlayerConsole() {
     }
   };
 
+  const talkButtonLabel = ptt.recording
+    ? pttMode === 'hold'
+      ? `Listening ${formatTxTimer(ptt.elapsedSeconds)} · Release to Send`
+      : ptt.autoListening
+        ? ptt.speechDetected
+          ? `Listening ${formatTxTimer(ptt.elapsedSeconds)} · Auto-Send on Pause`
+          : `Auto-Listen ${formatTxTimer(ptt.elapsedSeconds)} · Speak Now`
+        : `Listening ${formatTxTimer(ptt.elapsedSeconds)} · Tap to Send`
+    : ptt.processing
+      ? 'Sending...'
+      : pttMode === 'hold'
+        ? 'Hold to Talk'
+        : pttMode === 'auto'
+          ? 'Talk (Auto-Listen)'
+          : 'Talk';
+
   return (
     <div className="chassis-grain min-h-screen bg-[#171614] text-[#e6dfd3]">
       {bootLocked && <BootAcquisitionScreen onKeyRadio={handleUnlockRadio} />}
-      {isTuning && (
-        <FrequencyTuningOverlay act={session.act} location={session.location} />
-      )}
+      {isTuning && <FrequencyTuningOverlay location={session.location} />}
 
-      {/* Top Physical Radio Chassis Header */}
-      <header className="sticky top-0 z-30 border-b border-[#32302a] bg-[#1c1b18]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Radio className="h-5 w-5 text-[#d98a2b]" />
-              <h1 className="font-mono text-base font-bold tracking-[0.18em] text-[#e6dfd3]">
-                DEAD CHANNEL
-              </h1>
-            </div>
-            <span className="well-surface hidden rounded-[2px] px-2 py-0.5 font-mono text-[11px] text-[#a8a092] sm:inline-block">
-              SECTOR 04 · {session.sessionId}
-            </span>
-          </div>
+      <main className="mx-auto flex h-screen max-w-3xl flex-col gap-2.5 p-3 sm:p-4">
+        {/* Top: Clean title + subtle live waveform + minimal status */}
+        <WaveformBanner
+          mood={session.scene_mood}
+          transmitting={isTuning}
+          speaking={Boolean(activeBeat)}
+          recording={ptt.recording}
+          muted={muted}
+          resumableId={resumableId}
+          gamepadConnected={gamepad.connected}
+          gamepadName={gamepad.gamepadName}
+          onToggleMute={handleToggleMute}
+          onResumePrevious={handleResumePrevious}
+          onNewRun={handleNewRun}
+        />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Session Resume / New Run toggle */}
-            <div className="plate-surface flex items-center overflow-hidden rounded-sm font-mono text-[11px]">
-              <button
-                type="button"
-                onClick={handleResumePrevious}
-                disabled={!resumableId}
-                title={
-                  resumableId
-                    ? `Resume previous session ${resumableId}`
-                    : 'Your run auto-saves on every transmission'
-                }
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[#cbc2b2] transition hover:bg-[#2c2a24] disabled:cursor-not-allowed disabled:text-[#655f55]"
-              >
-                <History className="h-3.5 w-3.5" />
-                Resume Session
-              </button>
-              <span className="h-4 w-px bg-[#35332d]" />
+        {/* Compact, unobtrusive gear strip */}
+        <SurvivalSidebar
+          location={session.location}
+          stats={session.stats}
+          inventory={session.inventory}
+          gameOver={session.game_over}
+          onCraft={handleCraft}
+        />
+
+        {/* Center: Spacious, calm conversation transcript */}
+        <RadioTranscript
+          entries={session.transcript}
+          transmitting={isTuning}
+          activeBeat={activeBeat}
+        />
+
+        {/* Bottom: Primary voice-first control dock */}
+        {session.game_over ? (
+          <div
+            className={`rounded-sm border p-4 ${
+              session.ending_type === 'RESCUE'
+                ? 'border-[#4c593a] bg-[#20241b]'
+                : 'border-[#753222] bg-[#2b1915]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {session.ending_type === 'RESCUE' ? (
+                  <CheckCircle2 className="h-6 w-6 text-[#9ab079]" />
+                ) : (
+                  <WifiOff className="h-6 w-6 text-[#b8442a]" />
+                )}
+                <div>
+                  <div className="font-mono text-sm font-bold tracking-wider text-[#e6dfd3]">
+                    {session.ending_type === 'RESCUE'
+                      ? 'YOU MADE IT OUT'
+                      : 'SIGNAL LOST'}
+                  </div>
+                  <p className="text-xs text-[#cbc2b2]">
+                    {session.ending_type === 'RESCUE'
+                      ? 'You cleared Sector 04 and caught the rescue flight above the ash.'
+                      : 'The dark closed in before the rescue helicopter could reach your ridge.'}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleNewRun}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[#e5a957] transition hover:bg-[#2c2a24]"
+                className="tactile-key rounded-sm border border-[#8a571c] bg-[#2d2114] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#f0b463] transition hover:bg-[#3a2a19]"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                New Run
+                Start New Run
               </button>
             </div>
-
-            {gamepad.connected && (
-              <span
-                className="flex items-center gap-1 rounded-sm border border-[#4c593a] bg-[#20241b] px-2 py-1.5 font-mono text-[11px] text-[#b7c89c]"
-                title={gamepad.gamepadName ?? 'Gamepad connected'}
-              >
-                <Gamepad2 className="h-3.5 w-3.5" />
-                PAD
-              </span>
-            )}
-
-            {/* Audio Mute & Skip controls */}
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              className={`tactile-key flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 font-mono text-[11px] transition ${
-                muted
-                  ? 'border-[#753222] bg-[#2b1915] text-[#e08975]'
-                  : 'border-[#35332d] bg-[#22211d] text-[#e6dfd3] hover:border-[#8a571c]'
-              }`}
-              title={muted ? 'Unmute radio voiceover & ambient soundbed' : 'Mute radio audio'}
-            >
-              {muted ? (
-                <VolumeX className="h-3.5 w-3.5" />
-              ) : (
-                <Volume2 className="h-3.5 w-3.5 text-[#d98a2b]" />
-              )}
-              {muted ? 'Muted' : 'Audio'}
-            </button>
-
-            {activeBeat && (
+          </div>
+        ) : (
+          <section className="plate-surface space-y-2.5 rounded-sm p-3">
+            {/* Primary Voice Row: Prominent Talk Button + Tap/Hold/Auto Switch */}
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <button
                 type="button"
-                onClick={handleSkipVoice}
-                className="tactile-key flex items-center gap-1 rounded-sm border border-[#8a571c] bg-[#2d2114] px-2 py-1.5 font-mono text-[11px] text-[#f0b463] transition hover:bg-[#3a2a19]"
-                title="Skip current voice beat (Space or Gamepad B)"
+                disabled={isTuning || pttUnavailable}
+                onPointerDown={handlePttPointerDown}
+                onPointerUp={handlePttPointerUp}
+                onPointerCancel={handlePttPointerCancel}
+                title={
+                  ptt.permissionState === 'denied'
+                    ? 'Microphone permission denied — type or pick a reply below'
+                    : ptt.permissionState === 'unsupported'
+                      ? 'Microphone unavailable in this browser'
+                      : pttMode === 'hold'
+                        ? 'Hold to talk, release to send (or hold V)'
+                        : pttMode === 'auto'
+                          ? 'Auto-listens after Overseer speaks and sends after a pause'
+                          : 'Tap once to talk, tap again to send'
+                }
+                className={`tactile-key flex min-w-0 flex-1 select-none touch-none items-center justify-center gap-2.5 rounded-sm border px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider transition ${
+                  ptt.recording
+                    ? 'border-[#d98a2b] bg-[#362511] text-[#f4c078]'
+                    : pttUnavailable
+                      ? 'cursor-not-allowed border-[#2e2c26] bg-[#1b1a17] text-[#655f55] shadow-none'
+                      : 'border-[#8a571c] bg-[#2d2114] text-[#f0b463] hover:bg-[#3a2a19]'
+                }`}
               >
-                <SkipForward className="h-3.5 w-3.5" />
-                Skip [Space]
+                {pttUnavailable ? (
+                  <MicOff className="h-4 w-4 shrink-0" />
+                ) : ptt.recording ? (
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#d98a2b] transition-transform"
+                    style={{
+                      transform: `scale(${1 + ptt.micLevel * 0.55})`,
+                    }}
+                  />
+                ) : (
+                  <Mic className="h-4 w-4 shrink-0 text-[#d98a2b]" />
+                )}
+                <span className="truncate">{talkButtonLabel}</span>
               </button>
-            )}
-          </div>
-        </div>
-      </header>
 
-      {/* Main 2-Column Analog Forestry Field Transceiver */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-        <section className="flex h-[calc(100vh-6.5rem)] min-h-[540px] flex-col gap-3 lg:col-span-8">
-          <WaveformBanner
-            mood={session.scene_mood}
-            act={session.act}
-            location={session.location}
-            transmitting={isTuning}
-            speaking={Boolean(activeBeat)}
-            recording={ptt.recording}
-          />
-
-          <RadioTranscript
-            entries={session.transcript}
-            transmitting={isTuning}
-            activeBeat={activeBeat}
-          />
-
-          {session.game_over ? (
-            <div
-              className={`rounded-sm border p-4 ${
-                session.ending_type === 'RESCUE'
-                  ? 'border-[#4c593a] bg-[#20241b]'
-                  : 'border-[#753222] bg-[#2b1915]'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  {session.ending_type === 'RESCUE' ? (
-                    <CheckCircle2 className="h-6 w-6 text-[#9ab079]" />
-                  ) : (
-                    <WifiOff className="h-6 w-6 text-[#b8442a]" />
-                  )}
-                  <div>
-                    <div className="font-mono text-sm font-bold tracking-wider text-[#e6dfd3]">
-                      {session.ending_type === 'RESCUE'
-                        ? 'EXTRACTION CONFIRMED · ECHO-9 AIRBORNE'
-                        : 'CARRIER LOST · DEAD FREQUENCY'}
-                    </div>
-                    <p className="text-xs text-[#cbc2b2]">
-                      {session.ending_type === 'RESCUE'
-                        ? 'You outlasted Sector 04 and made evac with Overseer on Band 7B.'
-                        : 'The ash claimed Band 7B before Evac Bird Echo-9 could lock your signal.'}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleNewRun}
-                  className="tactile-key rounded-sm border border-[#8a571c] bg-[#2d2114] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#f0b463] transition hover:bg-[#3a2a19]"
-                >
-                  Start New Run
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="plate-surface space-y-2.5 rounded-sm p-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {session.choices.map((choice, idx) => {
-                  const isPadSelected =
-                    gamepad.connected && gamepad.selectedIndex === idx;
-                  return (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      disabled={isTuning}
-                      onClick={() => handleSelectChoice(idx)}
-                      className={`tactile-key group flex flex-col justify-between rounded-sm border p-2.5 text-left transition ${
-                        isPadSelected
-                          ? 'border-[#d98a2b] bg-[#2d2114]'
-                          : 'border-[#333029] bg-[#161512] hover:border-[#8a571c] hover:bg-[#1d1b17]'
-                      } disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`}
-                    >
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="rounded-[2px] border border-[#35332d] bg-[#22211d] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#cbc2b2] group-hover:border-[#8a571c] group-hover:text-[#f0b463]">
-                          [{idx + 1}]
-                        </span>
-                        <span
-                          className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${RISK_BADGE[choice.risk]}`}
-                        >
-                          {choice.risk} risk
-                        </span>
-                      </div>
-                      <span className="text-xs font-medium leading-snug text-[#e6dfd3]">
-                        {choice.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <form onSubmit={handleCustomSubmit} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  disabled={isTuning}
-                  maxLength={300}
-                  placeholder="Speak or act on Band 7B ('/' to focus, Enter to send, hold V for PTT)..."
-                  className="well-surface min-w-0 flex-1 rounded-sm px-3 py-2 text-sm text-[#e6dfd3] placeholder:text-[#7e776b] focus:border-[#d98a2b] focus:outline-none disabled:opacity-50"
-                />
-
-                {/* Tactile Hold | Tap PTT mode switch */}
-                <div
-                  className="well-surface flex shrink-0 items-center rounded-sm p-0.5 font-mono text-[10px] font-bold uppercase tracking-wider"
-                  role="radiogroup"
-                  aria-label="Push-to-talk mode"
-                >
+              {ptt.recording && (
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={pttMode === 'hold'}
-                    disabled={ptt.recording || isTuning}
-                    onClick={() => setPttMode('hold')}
-                    className={`rounded-[2px] px-2 py-1.5 transition ${
-                      pttMode === 'hold'
-                        ? 'border border-[#8a571c] bg-[#2d2114] text-[#f0b463]'
-                        : 'border border-transparent text-[#8a8275] hover:text-[#cbc2b2]'
-                    } disabled:cursor-not-allowed`}
-                    title="Hold button to record, release to transmit"
+                    onClick={() => ptt.stopPtt()}
+                    className="tactile-key inline-flex items-center gap-1 rounded-sm border border-[#4c593a] bg-[#20241b] px-3 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#b7c89c] transition hover:bg-[#2a3023]"
+                    title="Send voice reply immediately"
                   >
-                    Hold
+                    <Send className="h-3.5 w-3.5" />
+                    Send
                   </button>
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={pttMode === 'tap'}
-                    disabled={ptt.recording || isTuning}
-                    onClick={() => setPttMode('tap')}
-                    className={`rounded-[2px] px-2 py-1.5 transition ${
-                      pttMode === 'tap'
-                        ? 'border border-[#8a571c] bg-[#2d2114] text-[#f0b463]'
-                        : 'border border-transparent text-[#8a8275] hover:text-[#cbc2b2]'
-                    } disabled:cursor-not-allowed`}
-                    title="Click once to start recording, click again to transmit"
+                    onClick={handleToggleMute}
+                    className="tactile-key inline-flex items-center gap-1 rounded-sm border border-[#753222] bg-[#2b1915] px-2.5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#e08975] transition hover:bg-[#38211c]"
+                    title="Stop mic and mute audio"
                   >
-                    Tap
+                    <VolumeX className="h-3.5 w-3.5" />
+                    Mute
                   </button>
-                </div>
-
-                {/* Pointer-events PTT Handset Key */}
-                <button
-                  type="button"
-                  disabled={isTuning || pttUnavailable}
-                  onPointerDown={handlePttPointerDown}
-                  onPointerUp={handlePttPointerUp}
-                  onPointerCancel={handlePttPointerCancel}
-                  title={
-                    ptt.permissionState === 'denied'
-                      ? 'Microphone permission denied — use text input or choices'
-                      : ptt.permissionState === 'unsupported'
-                        ? 'Microphone recording unsupported in this browser'
-                        : pttMode === 'tap'
-                          ? 'Click to start mic, click again to transmit (or hold V / Gamepad X)'
-                          : 'Hold to Talk (or hold V key / Gamepad X, max 8s)'
-                  }
-                  className={`tactile-key inline-flex shrink-0 select-none touch-none items-center gap-1.5 rounded-sm border px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider transition ${
-                    ptt.recording
-                      ? 'border-[#d98a2b] bg-[#362511] text-[#f4c078]'
-                      : pttUnavailable
-                        ? 'cursor-not-allowed border-[#2e2c26] bg-[#1b1a17] text-[#655f55] shadow-none'
-                        : 'border-[#4a463d] bg-[#282621] text-[#e6dfd3] hover:border-[#8a571c] hover:text-[#f0b463]'
-                  }`}
-                >
-                  {pttUnavailable ? (
-                    <MicOff className="h-3.5 w-3.5" />
-                  ) : ptt.recording ? (
-                    <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#d98a2b]" />
-                  ) : (
-                    <Mic className="h-3.5 w-3.5 text-[#d98a2b]" />
-                  )}
-                  {ptt.recording ? (
-                    <span>
-                      TX {formatTxTimer(ptt.elapsedSeconds)} ·{' '}
-                      {pttMode === 'tap' ? 'Click to Transmit' : 'Release to Transmit'}
-                    </span>
-                  ) : ptt.processing ? (
-                    'DECODING...'
-                  ) : pttMode === 'tap' ? (
-                    'Tap to Talk'
-                  ) : (
-                    'Hold to Talk'
-                  )}
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isTuning || !customInput.trim()}
-                  className="tactile-key inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-[#8a571c] bg-[#2d2114] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#f0b463] transition hover:bg-[#3a2a19] disabled:cursor-not-allowed disabled:border-[#2e2c26] disabled:bg-[#1c1b18] disabled:text-[#655f55] disabled:shadow-none"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Send
-                </button>
-              </form>
-
-              {(ptt.liveTranscript || ptt.statusHint) && (
-                <div className="well-surface flex items-center justify-between gap-2 rounded-[2px] px-2.5 py-1.5 font-mono text-[11px] text-[#a8a092]">
-                  <span className="truncate">
-                    {ptt.liveTranscript
-                      ? `PTT Hearing: "${ptt.liveTranscript}"`
-                      : ptt.statusHint}
-                  </span>
                 </div>
               )}
-            </div>
-          )}
-        </section>
 
-        {/* Right Panel: Field Pack & Hardware Indicators */}
-        <div className="lg:col-span-4">
-          <SurvivalSidebar
-            act={session.act}
-            location={session.location}
-            stats={session.stats}
-            inventory={session.inventory}
-            gameOver={session.game_over}
-            onCraft={handleCraft}
-          />
-        </div>
+              {activeBeat && !ptt.recording && (
+                <button
+                  type="button"
+                  onClick={handleSkipVoice}
+                  className="tactile-key inline-flex shrink-0 items-center gap-1 rounded-sm border border-[#4a463d] bg-[#24221d] px-3 py-3 font-mono text-xs font-semibold uppercase tracking-wider text-[#cbc2b2] transition hover:border-[#8a571c] hover:text-[#f0b463]"
+                  title="Skip current voice line (Space)"
+                >
+                  <SkipForward className="h-3.5 w-3.5" />
+                  Skip
+                </button>
+              )}
+
+              {/* Lightweight Tap | Hold | Auto selector */}
+              <div
+                className="well-surface flex shrink-0 items-center rounded-sm p-1 font-mono text-[10px] font-bold uppercase tracking-wider"
+                role="radiogroup"
+                aria-label="Voice mode"
+              >
+                {(['tap', 'hold', 'auto'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={pttMode === mode}
+                    disabled={isTuning}
+                    onClick={() => handleSelectPttMode(mode)}
+                    className={`rounded-[2px] px-2.5 py-2 transition ${
+                      pttMode === mode
+                        ? 'border border-[#8a571c] bg-[#2d2114] text-[#f0b463]'
+                        : 'border border-transparent text-[#8a8275] hover:text-[#cbc2b2]'
+                    } disabled:cursor-not-allowed`}
+                    title={
+                      mode === 'tap'
+                        ? 'Tap once to talk, tap again to send'
+                        : mode === 'hold'
+                          ? 'Hold to talk, release to send'
+                          : 'Hands-free: opens mic automatically after Overseer speaks'
+                    }
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(ptt.liveTranscript || ptt.statusHint) && (
+              <div className="well-surface rounded-[2px] px-2.5 py-1.5 font-mono text-[11px] text-[#a8a092]">
+                <span className="block truncate">
+                  {ptt.liveTranscript
+                    ? `Hearing: "${ptt.liveTranscript}"`
+                    : ptt.statusHint}
+                </span>
+              </div>
+            )}
+
+            {/* Clean single-line text fallback */}
+            <form onSubmit={handleCustomSubmit} className="flex items-center gap-2">
+              <input
+                ref={inputRef}
+                type="text"
+                value={customInput}
+                onChange={(e) => setCustomInput(e.target.value)}
+                disabled={isTuning}
+                maxLength={300}
+                placeholder="Or type a reply ('/' to focus)..."
+                className="well-surface min-w-0 flex-1 rounded-sm px-3 py-2 text-sm text-[#e6dfd3] placeholder:text-[#7e776b] focus:border-[#d98a2b] focus:outline-none disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={isTuning || !customInput.trim()}
+                className="tactile-key inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-[#3a372f] bg-[#24221d] px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#e6dfd3] transition hover:border-[#8a571c] hover:text-[#f0b463] disabled:cursor-not-allowed disabled:border-[#2e2c26] disabled:bg-[#1c1b18] disabled:text-[#655f55] disabled:shadow-none"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Send
+              </button>
+            </form>
+
+            {/* Quiet one-line suggested reply chips */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {session.choices.map((choice, idx) => {
+                const isPadSelected =
+                  gamepad.connected && gamepad.selectedIndex === idx;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={isTuning}
+                    onClick={() => handleSelectChoice(idx)}
+                    className={`inline-flex max-w-full items-center gap-1.5 rounded-sm border px-2.5 py-1 text-left text-xs transition ${
+                      isPadSelected
+                        ? 'border-[#d98a2b] bg-[#2d2114] text-[#f0b463]'
+                        : 'border-[#2e2c26] bg-[#181714] text-[#a8a092] hover:border-[#6d4b21] hover:text-[#e6dfd3]'
+                    } disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    <span className="shrink-0 font-mono text-[10px] text-[#787166]">
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{choice.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

@@ -208,9 +208,9 @@ const VALID_RISKS: ChoiceRisk[] = ['low', 'med', 'high'];
 const VALID_ENDINGS: EndingType[] = ['NONE', 'RESCUE', 'LOST_SIGNAL'];
 
 const DEFAULT_FALLBACK_CHOICES: ChoiceOption[] = [
-  { id: 'c1', label: 'Scan relay frequencies for Overseer ping', risk: 'low' },
-  { id: 'c2', label: 'Scavenge nearby substation lockers', risk: 'med' },
-  { id: 'c3', label: 'Push toward the ridge transmitter tower', risk: 'high' },
+  { id: 'c1', label: 'Ask her what she can see from there', risk: 'low' },
+  { id: 'c2', label: 'Check the nearby lockers for supplies', risk: 'med' },
+  { id: 'c3', label: 'Push further up the dark ridge trail', risk: 'high' },
 ];
 
 export function extractJsonObject(text: string): unknown {
@@ -425,7 +425,7 @@ export function normalizeCampaignSeed(
     ),
     sector_twist: str(
       obj.sector_twist,
-      'The Stalkers are drawn specifically to Emergency Band 7B harmonics emitted by Bunker Zero’s auxiliary beacon.',
+      'The Stalkers are drawn straight to the radio signal coming from Bunker Zero’s basement transmitter.',
       260
     ),
     bunker_secret: str(
