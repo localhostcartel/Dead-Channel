@@ -124,7 +124,7 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     location: 'Sector 04 — Lookout Ridge',
     choices: [
       { id: 'c1', label: 'Check the ranger shack lockers for batteries', risk: 'low' },
-      { id: 'c2', label: 'Ask who she is and where she’s hiding', risk: 'med' },
+      { id: 'c2', label: 'Ask Mara why she stayed behind at North Ridge', risk: 'med' },
       { id: 'c3', label: 'Head down toward the wrecked trucks on the road', risk: 'high' },
     ],
     resolve: (text, id, inventory) => {
@@ -141,14 +141,14 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
           mood: 'danger',
         };
       }
-      if (id === 'c2' || /who|where|hiding|name|callsign|lookout|climb/.test(lower)) {
+      if (id === 'c2' || /who|where|hiding|name|callsign|lookout|climb|stayed|mara/.test(lower)) {
         return {
           beats: [
-            { speaker: 'Overseer', tone: 'steady', text: '<short pause> Just call me Overseer for now. I’m watching the valley from an old bunker—head down toward the ranger shack before dark settles.' },
+            { speaker: 'Overseer', tone: 'steady', text: '<short pause> I worked the night lookout at North Ridge before they sealed the valley three weeks ago. Someone had to stay on this line—head down toward the ranger shack before dark settles.' },
           ],
           deltas: { scrap: 6, rations: -3, battery: -5, trust: 10, threat: 6 },
           newItems: [],
-          memoryFacts: ['Asked Overseer who she was from Lookout Ridge'],
+          memoryFacts: ['Asked Mara why she stayed behind at North Ridge'],
           mood: 'tense',
         };
       }
@@ -976,12 +976,12 @@ const CAMPAIGN_STAGES: CampaignStage[] = [
     location: 'Sector 04 — Upper Tower Deck',
     choices: [
       { id: 'c1', label: 'Talk the pilot down through the ash cloud', risk: 'med' },
-      { id: 'c2', label: 'Tell the pilot to come back for Overseer at Grid 04-Kilo', risk: 'high' },
+      { id: 'c2', label: 'Tell the pilot to come back for Mara at Grid 04-Kilo', risk: 'high' },
       { id: 'c3', label: 'Wait by the landing pad edge for the rescue rope', risk: 'low' },
     ],
     resolve: (text, id) => {
       const lower = text.toLowerCase();
-      if (id === 'c2' || /04-kilo|overseer|pilot|bunker|back/.test(lower)) {
+      if (id === 'c2' || /04-kilo|mara|overseer|pilot|bunker|back/.test(lower)) {
         return {
           beats: [
             { speaker: 'Overseer', tone: 'emotional', text: 'You stubborn fool... Pilot just promised a second pass over Grid 04-Kilo right after they pull you up!' },

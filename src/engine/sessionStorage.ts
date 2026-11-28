@@ -18,7 +18,7 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
     {
       speaker: 'Overseer' as const,
       tone: 'tense',
-      text: '<short pause> Hey... are you still there? Don’t step out into the road yet—I heard footsteps below the ridge. Talk to me, what can you see?',
+      text: '<short pause> Hey... are you still there? It’s Mara, up at North Ridge Tower. Don’t step out into the road yet—something’s moving below the trees. What can you see?',
     },
   ];
 
@@ -37,11 +37,11 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
       threat: 22,
     },
     inventory: ['Field Radio', 'Flashlight'],
-    memory_facts: ['Made first voice contact with Overseer from Lookout Ridge'],
+    memory_facts: ['Made first voice contact with Mara at North Ridge Tower'],
     scene_mood: 'tense',
     choices: [
       { id: 'c1', label: 'Check the ranger shack lockers for batteries', risk: 'low' },
-      { id: 'c2', label: 'Ask who she is and where she’s hiding', risk: 'med' },
+      { id: 'c2', label: 'Ask Mara why she stayed behind at North Ridge', risk: 'med' },
       { id: 'c3', label: 'Head down toward the wrecked trucks on the road', risk: 'high' },
     ],
     transcript: [
@@ -59,7 +59,7 @@ export function createInitialSession(sessionId = generateSessionId()): GameSessi
       },
     ],
     last_summary:
-      'Overseer came through on the walkie-talkie warning about footsteps below Lookout Ridge and asked what you can see.',
+      'Mara came through from North Ridge Tower warning about movement below Lookout Ridge and asked what you can see.',
     game_over: false,
     ending_type: 'NONE',
     last_tier: 'OFFLINE_RADIO',

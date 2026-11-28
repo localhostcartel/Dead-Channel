@@ -75,7 +75,7 @@ export function RadioTranscript({
                             isPlaying ? 'animate-pulse' : ''
                           }`}
                         />
-                        <span className="font-bold text-[#d98a2b]">Overseer</span>
+                        <span className="font-bold text-[#d98a2b]">Mara</span>
                         {isPlaying && (
                           <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#8a571c] bg-[#2d2114] px-1.5 py-0.5 text-[9px] font-bold text-[#f0b463]">
                             <Volume2 className="h-2.5 w-2.5 animate-pulse" />

@@ -11,8 +11,8 @@ interface PromptSidePanelProps {
 }
 
 const STORY_SPARKS = [
-  "Ask what she's not telling you",
-  'Question why she knows this sector',
+  'Ask why she stayed behind',
+  'Ask about the last person on this line',
   'Refuse and go your own way',
   'Stay quiet and listen to the dark',
 ] as const;

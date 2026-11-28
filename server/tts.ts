@@ -21,7 +21,7 @@ export const SPEAKER_VOICES: Record<Speaker, string> = {
   System: 'Charon',
 };
 
-const LEADING_SPEAKER_LABEL_RE = /^(?:overseer|system|runner)\s*[:\-—]\s*/i;
+const LEADING_SPEAKER_LABEL_RE = /^(?:overseer|mara|system|runner)\s*[:\-—]\s*/i;
 const LEADING_DIRECTION_PREFIX_RE =
   /^(?:say|speak|read|deliver)\s+(?:(?:in\s+(?:a|an)\s+|with\s+)[^:\n]{1,180}|(?:[a-z-]+\s+){1,4}(?:tone|voice|whisper|manner)|cheerfully|urgently|softly|quietly|coldly|calmly|nervously|breathlessly|flatly|ominously|wearily|gravely)\s*:\s*/i;
 const LEADING_PAREN_DIRECTION_RE = /^\([^)\n]{1,100}\)\s*:?\s*/;
@@ -80,16 +80,19 @@ export function buildVocalDirection(
   const battery = vocalContext?.battery;
 
   if (typeof threat === 'number' && threat >= 65) {
-    return 'breathless, hushed, smoky whisper very close to the mic, urgent yet intimate, heart-racing tension';
+    return 'quiet, bone-chilling female whisper close to the mic, flat eerie stillness, tense and genuinely unnerved as if something is right outside';
   }
   if (typeof battery === 'number' && battery <= 25) {
-    return 'urgent, low, breathless close-mic whisper, trying to keep you on the line before the signal dies';
+    return 'shaky, urgent realistic female voice, slightly breathless and clipped, dropping all composure to keep you on the line before the signal dies';
   }
   if (typeof trust === 'number' && trust <= 35) {
-    return 'cool, husky, teasingly guarded female voice, sharp knowing edge, slow and suspicious';
+    return 'cool, eerily calm female voice, detached and guarded, quiet unnerving edge that makes her motives hard to read';
+  }
+  if (typeof trust === 'number' && trust >= 65) {
+    return 'soft, warm, low female voice, guard lowered, subtly affectionate and intimate with quiet late-night sincerity';
   }
 
-  return 'low, smoky, alluring female voice, warm and husky, speaking softly and close to a radio mic with calm confidence and subtle intrigue';
+  return 'natural, grounded female voice on a late-night radio, calm, slightly weathered and realistic, observant with understated warmth';
 }
 
 export interface GeminiTtsRestBody {

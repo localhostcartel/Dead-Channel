@@ -88,7 +88,7 @@ test('generateSpeechAudio selects Gacrux for Overseer and Charon for System with
   assert.equal(seen[0].voiceName, 'Gacrux');
   assert.equal(seen[0].text, '<sigh> Copy, Runner.');
   assert.doesNotMatch(seen[0].text, /Say in/i);
-  assert.match(seen[0].style, /low, smoky, alluring female voice/i);
+  assert.match(seen[0].style, /natural, grounded female voice/i);
   assert.equal(seen[1].voiceName, 'Charon');
   assert.equal(seen[1].text, 'Battery 40%.');
 });
@@ -158,7 +158,7 @@ test('buildTtsRequestBody and createGeminiTtsCaller send speech_metadata.style a
   assert.equal(capturedHeaders['x-goog-api-key'], 'test-key');
   const parsedBody = JSON.parse(capturedBody);
   assert.equal(parsedBody.contents[0].parts[0].text, 'Hold position.');
-  assert.match(parsedBody.contents[0].parts[0].speech_metadata.style, /cool, husky, teasingly guarded female voice/);
+  assert.match(parsedBody.contents[0].parts[0].speech_metadata.style, /cool, eerily calm female voice/);
   assert.equal(parsedBody.generationConfig.maxOutputTokens, 4096);
   assert.equal(res.voice, 'Gacrux');
   assert.equal(res.mimeType, 'audio/wav');
@@ -166,6 +166,7 @@ test('buildTtsRequestBody and createGeminiTtsCaller send speech_metadata.style a
 
 test('sanitizeTtsText strips speaker labels and accidental stage directions while keeping valid cues', () => {
   assert.equal(sanitizeTtsText('Overseer: Stay low, Runner.'), 'Stay low, Runner.');
+  assert.equal(sanitizeTtsText('Mara: Stay low.'), 'Stay low.');
   assert.equal(sanitizeTtsText('System: Battery 18%.'), 'Battery 18%.');
   assert.equal(
     sanitizeTtsText(
@@ -270,28 +271,35 @@ test('buildVocalDirection adapts acting style to hidden threat, battery, and tru
     trust: 20,
     battery: 15,
   });
-  assert.match(highThreat, /breathless, hushed, smoky whisper/);
+  assert.match(highThreat, /bone-chilling female whisper/);
 
   const lowBattery = buildVocalDirection('Overseer', 'clipped', {
     threat: 30,
     trust: 20,
     battery: 18,
   });
-  assert.match(lowBattery, /before the signal dies/);
+  assert.match(lowBattery, /shaky, urgent realistic female voice/);
 
   const lowTrust = buildVocalDirection('Overseer', 'guarded', {
     threat: 20,
     trust: 28,
     battery: 65,
   });
-  assert.match(lowTrust, /cool, husky, teasingly guarded/);
+  assert.match(lowTrust, /cool, eerily calm female voice/);
+
+  const highTrust = buildVocalDirection('Overseer', 'warm', {
+    threat: 20,
+    trust: 75,
+    battery: 70,
+  });
+  assert.match(highTrust, /subtly affectionate and intimate/);
 
   const defaultOverseer = buildVocalDirection('Overseer', 'steady', {
     threat: 20,
-    trust: 60,
+    trust: 50,
     battery: 80,
   });
-  assert.match(defaultOverseer, /low, smoky, alluring female voice/);
+  assert.match(defaultOverseer, /natural, grounded female voice/);
 });
 
 test('isValidTtsRequest validates optional vocal_context', () => {
