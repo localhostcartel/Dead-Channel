@@ -1,6 +1,6 @@
 # Dead Channel
 
-Dead Channel is a diegetic 1980s survival radio adaptive RPG set in ash-choked Sector 04, where you talk over a handheld walkie-talkie with Overseer, an operator stranded inside Bunker Zero. Every turn pairs deterministic state clamping and pre-turn action gating with multi-model Gemini narrative generation, voiced radio acting, and silent local fallback.
+Dead Channel is a diegetic 1980s survival radio adaptive RPG set in ash-choked Sector 04, where you talk over a handheld walkie-talkie with Mara (internal speaker ID `Overseer`), a night-shift forestry lookout at North Ridge Tower. Every turn pairs deterministic state clamping and pre-turn action gating with multi-model Gemini narrative generation, voiced radio acting, and silent local fallback.
 
 ## Problem & Solution
 
@@ -15,11 +15,11 @@ Dead Channel separates strict game state from AI acting:
 
 ## Key Features
 
-- **Voice-First 1980s Radio UI with Hidden Stats**: The Player Console (`/`) is centered on natural voice conversation with a minimal top waveform/status bar, a spacious transcript, a compact gear strip (with a subtle flickering low-battery light only when battery is low), and quiet one-line suggested reply chips. Numeric `scrap`, `rations`, `battery`, `trust`, and `threat` values remain hidden from the player.
+- **Voice-First 1980s Radio UI with Hidden Stats**: The Player Console (`/`) is centered on natural voice conversation with a minimal top waveform/status bar, a spacious transcript, a compact gear strip (with a subtle flickering low-battery light only when battery is low), and a side prompt panel (`Ideas to Say` dynamic replies plus `Push the Story` sparks). Numeric `scrap`, `rations`, `battery`, `trust`, and `threat` values remain hidden from the player.
 - **State-Driven Overseer Voice & Web Audio DSP**: `server/tts.ts` sends clean dialogue to Gemini TTS (`Gacrux` for Overseer, `Charon` for System telemetry) via direct `v1beta` REST calls with `speech_metadata.style` dynamically driven by hidden `threat`, `battery`, and `trust` thresholds (wrapping raw PCM16 L16 responses into RIFF/WAV). On the client, `src/audio/radioAudioEngine.ts` processes speech through a Web Audio walkie-talkie chain (dynamics compressor at `-24 dB` / `6:1`, `1400 Hz` bandpass filter, soft-clip waveshaper, dry/wet delay room, open/close squelch clicks, carrier dead air, mood-driven ambient noise bed with ducking, and micro-dropouts during high threat or low battery), falling back cleanly to the browser Web Speech API when cloud TTS is unavailable.
 - **Tap, Hold & Auto-Listen Voice + Gamepad Haptics**: Players speak directly to Overseer via a prominent **Talk** button supporting **Tap** (default—tap to start, tap to send), **Hold**, and **Auto** (hands-free auto-listen after Overseer finishes speaking, using Web Audio RMS silence detection at `~1.6s` to auto-send, with instant manual **Send** and **Mute** controls). Audio clips (`MediaRecorder`) post to `/api/turn-audio` with parallel browser `SpeechRecognition` transcript fallback to `/api/turn`. Connected gamepads support reply selection, PTT, voice skip, and `dual-rumble` vibration feedback on danger turns or blocked actions.
 - **4-Tier Silent Fallback Chain**: Turns automatically cascade from Gemini 4 cloud models to Gemini 3.x cloud fallbacks, then to an in-browser WebGPU worker (`gemma3-1b-it-q4f16_1-MLC` via `@mlc-ai/web-llm`), and finally to a deterministic 3-Act Sector 04 story engine (`deterministic-sector04-3act-v2`).
-- **Live `/director` Judge & Telemetry View**: Visiting `/director` opens a real-time inspection dashboard (polling `/api/sessions` every 3 seconds) showing recent runs, exact hidden stats (`0-100`), the `gemini-4-carbon` hidden campaign seed (`overseer_motive`, `sector_twist`, `bunker_secret`), active model tier, fallback reasons, and per-turn `gemini-decision-1` probabilities and suspicion scores.
+- **Live `/director` Judge & Telemetry View**: Visiting `/director` opens a real-time inspection dashboard (polling `/api/sessions` every 1.5 seconds with instant `BroadcastChannel` sync) showing recent runs, exact hidden stats (`0-100`), the `gemini-4-carbon` hidden campaign seed (`overseer_motive`, `sector_twist`, `bunker_secret`), active model tier, fallback reasons, and per-turn `gemini-decision-1` probabilities and suspicion scores.
 
 ## Architecture & Gemini Model Stack
 
@@ -37,7 +37,7 @@ Dead Channel separates strict game state from AI acting:
 ### Turn Flow Summary
 
 1. The Player Console (`/`) sends a text choice, custom action, or base64 audio clip to the Express proxy (`/api/turn` or `/api/turn-audio`).
-2. `server/decisions.ts` runs `gemini-decision-1` against compact game state and player input (or audio) to score suspicion and classify action validity.
+2. `server/decisions.ts` runs `gemini-decision-1` (plus a deterministic `OUT_OF_SCOPE` safety-net check and `enforceDecisionGatePolicy`) against compact game state and player input (or audio) to score suspicion and classify action validity.
 3. `server/gemini.ts` selects `gemini-4-hydrogen` (`MEDIUM` thinking) or escalates to `gemini-4-neon` (`HIGH` thinking), attaches the session's `gemini-4-carbon` campaign seed and pre-gate signal, and validates the response through `normalizeTurnResponse`. Retryable errors fall through `gemini-3.8-flash` and `gemini-3.5-flash-lite`.
 4. If the cloud proxy fails or has no `GEMINI_API_KEY`, `src/engine/turnOrchestrator.ts` routes silently to WebGPU (`gemma3-1b-it-q4f16_1-MLC`) or the offline 3-Act engine (`runOfflineTurn`), and logs the turn to `/api/sessions/log` so `/director` stays current.
 5. Each returned `radio_beats` entry is voiced via `/api/tts` (`gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts` -> Web Speech API) and played through the Web Audio walkie-talkie DSP chain.
@@ -102,10 +102,10 @@ Run the test suite (`tsx --test`):
 npm test
 ```
 
-The test suite executes 23 tests across four files:
+The test suite executes 25 tests across four files:
 - `server/schema.test.ts` (5 tests): `TurnRequest` and `AudioTurnRequest` validation, `campaign_seed` sanitization, stat clamping (`0-100`), zero-delta/location-preservation enforcement on non-`VALID` actions, and `stripVocalTags`.
 - `server/tts.test.ts` (11 tests): `Gacrux` / `Charon` voice routing, `speech_metadata.style` REST payload hygiene, `sanitizeTtsText` cleanup, `429`/`503`/timeout fallback to `gemini-3.8-flash-lite-tts`, raw PCM L16 to RIFF/WAV wrapping, state-reactive vocal direction, and Web Speech female voice fallback.
-- `server/sessions.test.ts` (4 tests): `/api/sessions` and `/api/sessions/:sessionId` timeline logging, production SPA fallback routing for `/director` without intercepting `/api/*`, `/api/campaign/seed` caching/fallback, and `gemini-decision-1` evaluation and bypass handling.
+- `server/sessions.test.ts` (6 tests): `/api/sessions` and `/api/sessions/:sessionId` timeline logging, sorting and `no-store` cache headers, production SPA fallback routing for `/director` without intercepting `/api/*`, `/api/campaign/seed` caching/fallback, `gemini-decision-1` evaluation/bypass handling, and `OUT_OF_SCOPE` jailbreak gating for text and voice transcripts.
 - `src/engine/offlineEngine.test.ts` (3 tests): `OUT_OF_SCOPE` deflection with zero deltas, `IMPOSSIBLE` gating when crafted tools are missing, and a full 18-turn 3-Act campaign progression to `RESCUE`.
 
 ## Cloud Run Deployment
@@ -127,3 +127,7 @@ Without a Gemini API key (deploys with offline and WebGPU fallback enabled):
 If `<gcp-project-id>` is omitted, `deploy.sh` reads your active `gcloud config get-value project` setting, and `[service-name]` defaults to `dead-channel`.
 
 **Session Sync Note**: `deploy.sh` intentionally sets `--max-instances 1` because `server/sessions.ts` stores active session timelines and campaign seeds in process memory backed by `/tmp/dead-channel-sessions.json`. Keeping a single Cloud Run instance ensures player turns on `/` and live telemetry polling on `/director` always read from the same session store.
+
+## License & Copyright
+
+Copyright (c) 2026 localhostcartel. All rights reserved. See [LICENSE](./LICENSE).

@@ -2,6 +2,7 @@
   "name": "dead-channel",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n CLIENT,PROXY -c cyan,yellow \"npm run dev:client\" \"npm run dev:server\"",
